@@ -19,6 +19,7 @@ import {
   RenderableStubComponent,
   TagsComponent,
   TransformComponent,
+  WallObstacleComponent,
 } from './components';
 import { FieldSet, type FieldDynamics } from './field-set';
 import { SpatialHash } from './spatial-hash';
@@ -74,6 +75,24 @@ export interface SimpleBodySpawnSpec {
 }
 
 /**
+ * Parameters for spawning a static rectangular wall obstacle inside the arena.
+ */
+export interface SimpleWallSpawnSpec {
+  /** Wall center position in meters. */
+  readonly position: Vec2;
+  /** Full wall width along its local X axis in meters (> 0). */
+  readonly width: number;
+  /** Full wall height/thickness along its local Y axis in meters (> 0). */
+  readonly height: number;
+  /** Optional wall rotation angle in radians (default `0`). */
+  readonly angle?: number;
+  /** 24-bit RGB hex fill color (default `0x475569`). */
+  readonly color?: number;
+  /** Optional extra classification tags (always includes `'obstacle'` and `'wall'`). */
+  readonly tags?: readonly string[];
+}
+
+/**
  * Root simulation state container owning the ECS, physics adapter, environmental fields,
  * spatial index, and world RNG. Contains zero DOM or rendering dependencies.
  */
@@ -98,6 +117,12 @@ export class World {
 
   private readonly wallHandles: BodyHandle[] = [];
   private readonly bodyToEntity = new Map<BodyHandle, EntityId>();
+  private readonly interiorObstacleEntities = new Set<EntityId>();
+
+  /** Number of interior static obstacle entities (walls or fixed rocks) inside the arena. */
+  public get interiorObstacleCount(): number {
+    return this.interiorObstacleEntities.size;
+  }
 
   /**
    * Creates a {@link World}.
@@ -218,6 +243,77 @@ export class World {
       values: new Set(spec.tags ?? []),
     });
     this.spatialHash.insert(entity, spec.position.x, spec.position.y, spec.radius);
+    if (
+      (spec.collisionGroup ?? COLLISION_GROUP.CREATURE) === COLLISION_GROUP.WALL &&
+      (spec.bodyKind ?? 'dynamic') === 'fixed'
+    ) {
+      this.interiorObstacleEntities.add(entity);
+    }
+
+    return entity;
+  }
+
+  /**
+   * Spawns a fixed rectangular wall obstacle in `COLLISION_GROUP.WALL` so physics collisions,
+   * vision raycasts, and the renderer all see it consistently.
+   */
+  public spawnWall(spec: SimpleWallSpawnSpec): EntityId {
+    assertFiniteVec2('position', spec.position, 'World.spawnWall');
+    if (!Number.isFinite(spec.width) || spec.width <= 0) {
+      throw new InvalidParameterError(
+        'width',
+        spec.width,
+        'a finite number > 0',
+        'World.spawnWall',
+      );
+    }
+    if (!Number.isFinite(spec.height) || spec.height <= 0) {
+      throw new InvalidParameterError(
+        'height',
+        spec.height,
+        'a finite number > 0',
+        'World.spawnWall',
+      );
+    }
+
+    const angle = spec.angle ?? 0;
+    const entity = this.ecs.createEntity();
+    const bodyHandle = this.physics.createBody({
+      kind: 'fixed',
+      position: spec.position,
+      angle,
+    });
+    const colliderHandle = this.physics.createCollider({
+      body: bodyHandle,
+      shape: { kind: 'rect', halfWidth: spec.width * 0.5, halfHeight: spec.height * 0.5 },
+      collisionGroup: COLLISION_GROUP.WALL,
+      collisionMask: COLLISION_GROUP.ALL,
+      restitution: 0.35,
+    });
+
+    const boundingRadius = Math.hypot(spec.width * 0.5, spec.height * 0.5);
+    this.bodyToEntity.set(bodyHandle, entity);
+    this.ecs.addComponent(entity, TransformComponent, {
+      x: spec.position.x,
+      y: spec.position.y,
+      angle,
+    });
+    this.ecs.addComponent(entity, PhysicsBodyComponent, {
+      bodyHandle,
+      colliderHandles: [colliderHandle],
+      jointHandles: [],
+      boundingRadius,
+      isFixed: true,
+    });
+    this.ecs.addComponent(entity, WallObstacleComponent, {
+      width: spec.width,
+      height: spec.height,
+      color: spec.color ?? 0x475569,
+    });
+    const tags = new Set<string>(['obstacle', 'wall', ...(spec.tags ?? [])]);
+    this.ecs.addComponent(entity, TagsComponent, { values: tags });
+    this.spatialHash.insert(entity, spec.position.x, spec.position.y, boundingRadius);
+    this.interiorObstacleEntities.add(entity);
 
     return entity;
   }
@@ -249,6 +345,7 @@ export class World {
         }
       }
     }
+    this.interiorObstacleEntities.delete(entity);
     this.spatialHash.remove(entity);
     this.ecs.destroyEntity(entity);
   }
@@ -284,6 +381,7 @@ export class World {
    */
   public free(): void {
     this.bodyToEntity.clear();
+    this.interiorObstacleEntities.clear();
     this.wallHandles.length = 0;
     this.spatialHash.clear();
     this.ecs.clear();

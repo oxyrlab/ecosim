@@ -42,6 +42,7 @@ describe('MockPhysicsAdapter', () => {
     expect(hit).not.toBeNull();
     expect(hit?.body).toBe(b2);
     expect(hit?.collider).toBe(c2);
+    expect(adapter.castRay({ x: 0, y: 0 }, { x: 1, y: 0 }, 10, b1, 0x0008)).toBeNull();
     expect(adapter.castRay({ x: 0, y: 0 }, { x: 0, y: 1 }, 10, b1)).toBeNull();
     expect(adapter.castRay({ x: 10, y: 0 }, { x: 1, y: 0 }, 5)).toBeNull();
 

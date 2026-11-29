@@ -10,6 +10,7 @@ export {
   applyScenarioToWorld,
   createDefaultMeadowScenario,
   createEmptySandboxScenario,
+  createRabbitBehaviorLabScenario,
   createRabbitForagingScenario,
   createRabbitReproductionScenario,
   createRabbitStarvationScenario,
@@ -20,6 +21,7 @@ export {
   serializeScenario,
   type ScenarioConfig,
   type ScenarioFieldPaint,
+  type ScenarioObstacle,
   type ScenarioSpeciesSpawn,
 } from './scenario';
 export {
@@ -35,10 +37,13 @@ export {
 export { Simulation, type FieldHeatmapSnapshot, type SimulationOptions } from './simulation';
 export {
   SNAPSHOT_STRIDE,
+  WALL_SNAPSHOT_STRIDE,
   buildRenderSnapshot,
   readSnapshotEntity,
+  readSnapshotWall,
   type RenderSnapshot,
   type SnapshotEntityView,
+  type SnapshotWallView,
 } from './snapshot';
 export {
   StatsHistory,

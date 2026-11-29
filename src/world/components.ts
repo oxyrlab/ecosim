@@ -44,6 +44,18 @@ export interface RenderableStubData {
 }
 
 /**
+ * Static rectangular wall obstacle geometry attached to fixed interior wall entities.
+ */
+export interface WallObstacleData {
+  /** Full wall width along its local X axis in meters (> 0). */
+  readonly width: number;
+  /** Full wall height/thickness along its local Y axis in meters (> 0). */
+  readonly height: number;
+  /** 24-bit RGB hex fill color (`0xRRGGBB`). */
+  readonly color: number;
+}
+
+/**
  * String classification tags attached to an entity (`herbivore`, `plant`, `species:rabbit`, ...).
  */
 export interface TagsData {
@@ -61,6 +73,12 @@ export const PhysicsBodyComponent = defineComponent<PhysicsBodyData>('physics-bo
 export const RenderableStubComponent = defineComponent<RenderableStubData>(
   'renderable-stub',
   'RenderableStub',
+);
+
+/** ECS component storing static rectangular wall dimensions for snapshot/renderer display. */
+export const WallObstacleComponent = defineComponent<WallObstacleData>(
+  'wall-obstacle',
+  'WallObstacle',
 );
 
 /** ECS component storing entity classification tags. */

@@ -294,6 +294,8 @@ const BRAIN_MODULE_FIXTURES: Readonly<
   'hunger-drive': { validParams: {}, invalidParams: { threshold: 2 } },
   'seek-gradient': { validParams: {}, invalidParams: { visionTurnGain: 0 } },
   'random-wander': { validParams: {}, invalidParams: { turnIntervalSeconds: 0 } },
+  'avoid-obstacle': { validParams: {}, invalidParams: { cornerCommitSeconds: 0 } },
+  'rest-idle': { validParams: {}, invalidParams: { minRestSeconds: 0 } },
   'behavior-arbiter': { validParams: {}, invalidParams: { slots: [] } },
   'nn-controller': { validParams: {}, invalidParams: { inputCount: 0 } },
   'threat-memory': { validParams: {}, invalidParams: { memorySlots: 0 } },
@@ -308,7 +310,7 @@ describe('Automatic registry contract coverage', () => {
     expect(organRegistry.size).toBe(6);
     expect(sensorRegistry.size).toBe(5);
     expect(actuatorRegistry.size).toBe(3);
-    expect(brainModuleRegistry.size).toBe(8);
+    expect(brainModuleRegistry.size).toBe(10);
     expect(spineRegistry.size).toBe(1);
     expect(speciesRegistry.size).toBe(4);
 

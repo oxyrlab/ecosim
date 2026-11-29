@@ -77,8 +77,12 @@ export function createSimWorkerController(transferSnapshots = true): SimWorkerAp
     return simulation;
   };
 
-  const emitSnapshot = (snap: RenderSnapshot): RenderSnapshot =>
-    transferSnapshots ? Comlink.transfer(snap, [snap.entities.buffer]) : snap;
+  const emitSnapshot = (snap: RenderSnapshot): RenderSnapshot => {
+    if (!transferSnapshots) return snap;
+    return snap.walls !== undefined
+      ? Comlink.transfer(snap, [snap.entities.buffer, snap.walls.buffer])
+      : Comlink.transfer(snap, [snap.entities.buffer]);
+  };
 
   const emitHeatmap = (map: FieldHeatmapSnapshot): FieldHeatmapSnapshot =>
     transferSnapshots ? Comlink.transfer(map, [map.data.buffer]) : map;

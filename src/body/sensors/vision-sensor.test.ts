@@ -103,4 +103,65 @@ describe('visionSensor', () => {
     bus.swap();
     expect(bus.reader.get(eyeHandles['seen.plant'] as PortHandle)).toBe(0);
   });
+
+  it('emits left/front/right obstacle proximities via wall-filtered rays when detectObstacles is enabled', () => {
+    const params = visionSensor.params.parse({
+      rangeMeters: 8,
+      fovRadians: Math.PI,
+      sectors: 4,
+      tags: ['plant'],
+      detectObstacles: true,
+      obstacleRangeMeters: 2,
+      obstacleSpreadRadians: 0.5,
+    });
+    const outputs = resolvePortMap(visionSensor.outputs, params);
+    const { bus, handles } = resolveWiring([{ instanceId: 'eye', inputs: {}, outputs }], []);
+    const eyeHandles = handles.get('eye')?.outputs as Record<string, PortHandle>;
+    const instance = visionSensor.create(params, { outputs: eyeHandles });
+
+    const seenMasks: Array<number | undefined> = [];
+    const ctx = makeContext([], (_origin, dir, _maxDist, mask) => {
+      seenMasks.push(mask);
+      // Left ray has dy < 0, center has dy ~ 0, right ray has dy > 0 when facing +x
+      if (dir.y < -0.1) return { entityId: null, distance: 0.5 }; // proximity 0.75
+      if (Math.abs(dir.y) <= 0.1) return { entityId: null, distance: 1.0 }; // proximity 0.5
+      return null; // clear on right
+    });
+
+    instance.sample(ctx, bus.writer);
+    bus.swap();
+
+    expect(seenMasks).toHaveLength(3);
+    expect(seenMasks.every((m) => m === 0x0008)).toBe(true);
+    expect(bus.reader.get(eyeHandles['obstacle.left'] as PortHandle)).toBeCloseTo(0.75, 4);
+    expect(bus.reader.get(eyeHandles['obstacle.front'] as PortHandle)).toBeCloseTo(0.5, 4);
+    expect(bus.reader.get(eyeHandles['obstacle.right'] as PortHandle)).toBe(0);
+
+    // Analytical boundary fast-path when hasInteriorObstacles is false and worldBounds is set
+    let rayCalls = 0;
+    const centerCtx: SensorContext = {
+      ...makeContext([], () => {
+        rayCalls += 1;
+        return null;
+      }),
+      position: { x: 10, y: 10 },
+      hasInteriorObstacles: false,
+      worldBounds: { width: 20, height: 20 },
+    };
+    instance.sample(centerCtx, bus.writer);
+    bus.swap();
+    expect(rayCalls).toBe(0);
+    expect(bus.reader.get(eyeHandles['obstacle.front'] as PortHandle)).toBe(0);
+
+    // Near right boundary wall (x = 19.2 facing +x, distance = 0.8m -> proximity = 1 - 0.8/2 = 0.6)
+    const wallCtx: SensorContext = {
+      ...centerCtx,
+      position: { x: 19.2, y: 10 },
+      angle: 0,
+    };
+    instance.sample(wallCtx, bus.writer);
+    bus.swap();
+    expect(rayCalls).toBe(0);
+    expect(bus.reader.get(eyeHandles['obstacle.front'] as PortHandle)).toBeCloseTo(0.6, 4);
+  });
 });

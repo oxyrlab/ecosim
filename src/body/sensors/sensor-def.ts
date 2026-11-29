@@ -74,12 +74,25 @@ export interface SensorContext {
   readonly angle: number;
   /** Optional internal metabolic/health state for proprioceptive sensors (`energy-sensor`, `pain-sensor`). */
   readonly bodyState?: InternalBodyState;
+  /**
+   * Optional hint indicating whether interior static obstacles exist inside the arena.
+   * When explicitly `false`, wall-only line-of-sight occlusion raycasts between interior entities
+   * can be safely skipped and boundary feeler rays can use exact analytical wall distances.
+   */
+  readonly hasInteriorObstacles?: boolean;
+  /** Optional arena dimensions in meters (`[0, width] x [0, height]`) when boundary walls enclose the world. */
+  readonly worldBounds?: { readonly width: number; readonly height: number } | undefined;
   /** Queries nearby entities within `radiusMeters` using the world's `SpatialHash`. */
   queryNeighbors(origin: Vec2, radiusMeters: number): readonly NeighborObservation[];
   /** Samples a named `GridField` at `(x, y)` meters via bilinear interpolation. */
   sampleField(fieldName: string, x: number, y: number): number;
   /** Casts a ray from `origin` along `direction` up to `maxDistance` meters (excluding self). */
-  castRay(origin: Vec2, direction: Vec2, maxDistance: number): SensorRaycastHit | null;
+  castRay(
+    origin: Vec2,
+    direction: Vec2,
+    maxDistance: number,
+    collisionMask?: number,
+  ): SensorRaycastHit | null;
 }
 
 /**

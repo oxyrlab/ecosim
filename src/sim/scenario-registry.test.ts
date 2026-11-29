@@ -26,6 +26,9 @@ describe('scenario-registry', () => {
     expect(plants).toHaveLength(0);
 
     expect(listBenchmarkPresets().length).toBeGreaterThanOrEqual(2);
+    expect(summaries.some((s) => s.id === 'rabbit-behavior-lab')).toBe(true);
+    const labCfg = getScenarioPreset('rabbit-behavior-lab').create(42);
+    expect((labCfg.initialObstacles ?? []).length).toBeGreaterThanOrEqual(4);
     expect(() => getScenarioPreset('unknown-preset')).toThrow(InvalidParameterError);
   });
 });

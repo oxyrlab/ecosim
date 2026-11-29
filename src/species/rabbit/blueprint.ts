@@ -53,6 +53,10 @@ export const RABBIT_BLUEPRINT: AnimalSpeciesBlueprint = defineSpecies({
               fovRadians: Math.PI * 1.15,
               sectors: 6,
               tags: ['plant', 'fruit', 'predator'],
+              occlusion: 'raycast',
+              detectObstacles: true,
+              obstacleRangeMeters: 2.6,
+              obstacleSpreadRadians: 0.62,
             },
           },
           {
@@ -112,7 +116,7 @@ export const RABBIT_BLUEPRINT: AnimalSpeciesBlueprint = defineSpecies({
   },
   brain: {
     modules: [
-      { instanceId: 'hunger', module: 'hunger-drive', params: { threshold: 0.1, gain: 1.3 } },
+      { instanceId: 'hunger', module: 'hunger-drive', params: { threshold: 0.25, gain: 1.3 } },
       {
         instanceId: 'forage',
         module: 'seek-gradient',
@@ -120,14 +124,34 @@ export const RABBIT_BLUEPRINT: AnimalSpeciesBlueprint = defineSpecies({
       },
       { instanceId: 'flee', module: 'rabbit-flee-predator' },
       {
+        instanceId: 'avoid',
+        module: 'avoid-obstacle',
+        params: { activationThreshold: 0.18, cornerCommitSeconds: 0.8 },
+      },
+      {
+        instanceId: 'rest',
+        module: 'rest-idle',
+        params: {
+          restUrgency: 0.28,
+          minSatietyToRest: 0.55,
+          minRestSeconds: 3.0,
+          maxRestSeconds: 7.0,
+          minActiveSeconds: 4.0,
+          maxActiveSeconds: 9.0,
+        },
+      },
+      {
         instanceId: 'wander',
         module: 'random-wander',
-        params: { baseUrgency: 0.18, cruiseSpeed: 0.32, maxTurnRate: 0.55 },
+        params: { baseUrgency: 0.18, cruiseSpeed: 0.34, maxTurnRate: 0.55 },
       },
       {
         instanceId: 'arbiter',
         module: 'behavior-arbiter',
-        params: { slots: ['flee', 'forage', 'wander'], weights: { flee: 1.8, forage: 1.1 } },
+        params: {
+          slots: ['flee', 'avoid', 'forage', 'rest', 'wander'],
+          weights: { flee: 1.8, avoid: 1.5, forage: 1.1, rest: 1.0, wander: 1.0 },
+        },
       },
     ],
   },
@@ -145,6 +169,10 @@ export const RABBIT_BLUEPRINT: AnimalSpeciesBlueprint = defineSpecies({
     { from: 'eyes:dir.plant', to: 'forage:dir' },
     { from: 'nose:intensity.scent.plant', to: 'forage:scent.intensity' },
     { from: 'nose:gradient.scent.plant', to: 'forage:scent.gradient' },
+    // Wall & obstacle feeler rays -> Avoid obstacle
+    { from: 'eyes:obstacle.left', to: 'avoid:obstacle.left' },
+    { from: 'eyes:obstacle.front', to: 'avoid:obstacle.front' },
+    { from: 'eyes:obstacle.right', to: 'avoid:obstacle.right' },
     // Predator vision, scent, and pain -> Flee
     { from: 'eyes:seen.predator', to: 'flee:seen.predator' },
     { from: 'eyes:dir.predator', to: 'flee:dir.predator' },
@@ -153,7 +181,9 @@ export const RABBIT_BLUEPRINT: AnimalSpeciesBlueprint = defineSpecies({
     { from: 'pain:pain', to: 'flee:pain' },
     // Behavior bundles -> Arbiter
     { bundle: 'behavior', from: 'flee', to: 'arbiter:flee' },
+    { bundle: 'behavior', from: 'avoid', to: 'arbiter:avoid' },
     { bundle: 'behavior', from: 'forage', to: 'arbiter:forage' },
+    { bundle: 'behavior', from: 'rest', to: 'arbiter:rest' },
     { bundle: 'behavior', from: 'wander', to: 'arbiter:wander' },
     { from: 'forage:bite', to: 'arbiter:bite.in' },
     // Arbiter -> Spine -> Actuators

@@ -7,18 +7,19 @@ import {
   normalize,
   type Vec2,
 } from '@core/index';
-import type {
-  BodyDesc,
-  BodyHandle,
-  BodyTransform,
-  ColliderDesc,
-  ColliderHandle,
-  CollisionEvent,
-  JointDesc,
-  JointHandle,
-  PhysicsAdapter,
-  PhysicsStats,
-  RaycastHit,
+import {
+  COLLISION_GROUP,
+  type BodyDesc,
+  type BodyHandle,
+  type BodyTransform,
+  type ColliderDesc,
+  type ColliderHandle,
+  type CollisionEvent,
+  type JointDesc,
+  type JointHandle,
+  type PhysicsAdapter,
+  type PhysicsStats,
+  type RaycastHit,
 } from './types';
 
 interface MockBodyState {
@@ -43,6 +44,7 @@ interface MockColliderState {
   readonly body: BodyHandle;
   readonly radius: number;
   readonly isSensor: boolean;
+  readonly collisionGroup: number;
 }
 
 interface MockJointState {
@@ -174,6 +176,7 @@ export function createMockPhysicsAdapter(): PhysicsAdapter {
         body: desc.body,
         radius: estimateColliderRadius(desc),
         isSensor: desc.isSensor ?? false,
+        collisionGroup: desc.collisionGroup ?? COLLISION_GROUP.CREATURE,
       });
       return handle;
     },
@@ -269,6 +272,7 @@ export function createMockPhysicsAdapter(): PhysicsAdapter {
       direction: Vec2,
       maxDistance: number,
       excludeBody?: BodyHandle,
+      collisionMask?: number,
     ): RaycastHit | null {
       assertNotFreed();
       assertFiniteVec2('origin', origin, 'MockPhysicsAdapter.castRay');
@@ -295,6 +299,7 @@ export function createMockPhysicsAdapter(): PhysicsAdapter {
 
       for (const col of colliders.values()) {
         if (excludeBody !== undefined && col.body === excludeBody) continue;
+        if (collisionMask !== undefined && (col.collisionGroup & collisionMask) === 0) continue;
         const body = bodies.get(col.body);
         if (body === undefined) continue;
 

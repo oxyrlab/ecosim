@@ -48,6 +48,17 @@ describe('RapierPhysicsAdapter (real Rapier 2D deterministic WASM)', () => {
     expect(hit?.collider).toBe(colB);
     expect(hit?.toi).toBeGreaterThan(1);
     expect(hit?.toi).toBeLessThan(2);
+    // Filtered raycast with COLLISION_GROUP.WALL skips bodyB and hits fixedWall directly
+    const wallHit = adapter.castRay(
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      10,
+      bodyA,
+      COLLISION_GROUP.WALL,
+    );
+    expect(wallHit).not.toBeNull();
+    expect(wallHit?.body).toBe(fixedWall);
+    expect(wallHit?.collider).toBe(colWall);
     expect(adapter.castRay({ x: 0, y: 10 }, { x: 0, y: 1 }, 5)).toBeNull();
 
     // Propel bodyA into bodyB to produce a collision event

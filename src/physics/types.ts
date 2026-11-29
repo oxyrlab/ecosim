@@ -222,12 +222,14 @@ export interface PhysicsAdapter {
    * @param direction - Non-zero direction vector (normalized internally).
    * @param maxDistance - Positive maximum ray length in meters.
    * @param excludeBody - Optional body handle to ignore (e.g. the ray caster's own body).
+   * @param collisionMask - Optional 16-bit {@link COLLISION_GROUP} bitmask restricting which colliders can be hit.
    */
   castRay(
     origin: Vec2,
     direction: Vec2,
     maxDistance: number,
     excludeBody?: BodyHandle,
+    collisionMask?: number,
   ): RaycastHit | null;
 
   /** Returns live counts of bodies, colliders, and joints. */

@@ -143,11 +143,18 @@ export function stepNervousSystem(world: World, dt: number): ActuatorActionEvent
   };
   const neighborBuffer: NeighborObservation[] = [];
 
+  const worldBounds =
+    (world.config.addBoundaryWalls ?? true)
+      ? { width: world.config.widthMeters, height: world.config.heightMeters }
+      : undefined;
+
   const sensorCtx: {
     entityId: EntityId;
     position: Vec2;
     angle: number;
     bodyState: typeof bodyState;
+    hasInteriorObstacles: boolean;
+    worldBounds: { readonly width: number; readonly height: number } | undefined;
     queryNeighbors: SensorContext['queryNeighbors'];
     sampleField: SensorContext['sampleField'];
     castRay: SensorContext['castRay'];
@@ -156,6 +163,8 @@ export function stepNervousSystem(world: World, dt: number): ActuatorActionEvent
     position: sensorPos,
     angle: 0,
     bodyState,
+    hasInteriorObstacles: world.interiorObstacleCount > 0,
+    worldBounds,
     queryNeighbors(origin, radiusMeters): readonly NeighborObservation[] {
       const ids = world.spatialHash.queryRadius(origin.x, origin.y, radiusMeters);
       neighborBuffer.length = 0;
@@ -197,8 +206,14 @@ export function stepNervousSystem(world: World, dt: number): ActuatorActionEvent
     sampleField(fieldName, x, y) {
       return world.fields.has(fieldName) ? world.fields.get(fieldName).sampleBilinear(x, y) : 0;
     },
-    castRay(origin, direction, maxDistance) {
-      const hit = world.physics.castRay(origin, direction, maxDistance, currentRootBody);
+    castRay(origin, direction, maxDistance, collisionMask) {
+      const hit = world.physics.castRay(
+        origin,
+        direction,
+        maxDistance,
+        currentRootBody,
+        collisionMask,
+      );
       if (hit === null) return null;
       return {
         entityId: world.getEntityByBody(hit.body) ?? null,

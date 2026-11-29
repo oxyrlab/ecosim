@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { port, type PortDef, type PortHandle, type PortMap } from '@bus/ports';
+import { clamp } from '@core/index';
+import { COLLISION_GROUP } from '@physics/types';
 import { defineSensor, type NeighborObservation } from './sensor-def';
 
 /**
@@ -18,6 +20,14 @@ export const visionSensorParamsSchema = z.object({
   occlusion: z.enum(['none', 'raycast']).default('none'),
   maxEntityRadiusMeters: z.number().finite().positive().default(2),
   features: z.boolean().default(false),
+  detectObstacles: z.boolean().default(false),
+  obstacleRangeMeters: z.number().finite().positive().default(2.6),
+  obstacleSpreadRadians: z
+    .number()
+    .finite()
+    .positive()
+    .max(Math.PI * 0.75)
+    .default(0.62),
 });
 
 /** Validated parameters for {@link visionSensor}. */
@@ -28,6 +38,23 @@ function normalizeAngle(rad: number): number {
   while (a > Math.PI) a -= Math.PI * 2;
   while (a < -Math.PI) a += Math.PI * 2;
   return a;
+}
+
+function boundaryRayProximity(
+  ox: number,
+  oy: number,
+  dx: number,
+  dy: number,
+  width: number,
+  height: number,
+  maxDist: number,
+  invMaxDist: number,
+): number {
+  const tx = dx < -1e-9 ? -ox / dx : dx > 1e-9 ? (width - ox) / dx : Number.POSITIVE_INFINITY;
+  const ty = dy < -1e-9 ? -oy / dy : dy > 1e-9 ? (height - oy) / dy : Number.POSITIVE_INFINITY;
+  const dist = tx < ty ? tx : ty;
+  if (dist > maxDist) return 0;
+  return clamp(1 - Math.max(0, dist) * invMaxDist, 0, 1);
 }
 
 /**
@@ -116,6 +143,26 @@ export const visionSensor = defineSensor({
         description: 'Normalized part count of nearest creature.',
       });
     }
+    if (params.detectObstacles) {
+      out['obstacle.left'] = port.analog({
+        range: [0, 1],
+        unit: 'normalized',
+        description:
+          'Proximity [0, 1] of nearest wall/obstacle along the front-left feeler ray (0 = clear).',
+      });
+      out['obstacle.front'] = port.analog({
+        range: [0, 1],
+        unit: 'normalized',
+        description:
+          'Proximity [0, 1] of nearest wall/obstacle straight ahead along the center feeler ray (0 = clear).',
+      });
+      out['obstacle.right'] = port.analog({
+        range: [0, 1],
+        unit: 'normalized',
+        description:
+          'Proximity [0, 1] of nearest wall/obstacle along the front-right feeler ray (0 = clear).',
+      });
+    }
     return out;
   },
   create(params, { outputs }) {
@@ -126,6 +173,10 @@ export const visionSensor = defineSensor({
     const invMaxRadius = 1 / params.maxEntityRadiusMeters;
     const tags = params.tags;
     const emitFeatures = params.features;
+    const detectObstacles = params.detectObstacles;
+    const obstacleRange = params.obstacleRangeMeters;
+    const invObstacleRange = 1 / obstacleRange;
+    const obstacleSpread = params.obstacleSpreadRadians;
 
     // Pre-allocated scratch buffers so sample() allocates nothing in the hot loop.
     const bestSectorDist = new Float32Array(sectors);
@@ -133,6 +184,7 @@ export const visionSensor = defineSensor({
     const sectorTagMask = new Uint8Array(sectors * tags.length);
     const bestTagDist = new Float32Array(tags.length);
     const bestTagDir = new Float32Array(tags.length);
+    const rayDir = { x: 1, y: 0 };
 
     const distHandle = outputs['sector.distance'] as PortHandle;
     const sizeHandle = outputs['sector.size'] as PortHandle;
@@ -147,6 +199,10 @@ export const visionSensor = defineSensor({
     const fLightH = emitFeatures ? (outputs['nearest.lightness'] as PortHandle) : undefined;
     const fShapeH = emitFeatures ? (outputs['nearest.shape'] as PortHandle) : undefined;
     const fPartsH = emitFeatures ? (outputs['nearest.parts'] as PortHandle) : undefined;
+
+    const obsLeftH = detectObstacles ? (outputs['obstacle.left'] as PortHandle) : undefined;
+    const obsFrontH = detectObstacles ? (outputs['obstacle.front'] as PortHandle) : undefined;
+    const obsRightH = detectObstacles ? (outputs['obstacle.right'] as PortHandle) : undefined;
 
     return {
       sample(ctx, out) {
@@ -177,8 +233,27 @@ export const visionSensor = defineSensor({
           const relAngle = normalizeAngle(Math.atan2(dy, dx) - ctx.angle);
           if (Math.abs(relAngle) > halfFov) continue;
 
-          if (params.occlusion === 'raycast') {
-            const hit = ctx.castRay(ctx.position, { x: dx, y: dy }, dist);
+          const normalizedPos = (relAngle + halfFov) / params.fovRadians;
+          const sectorIdx = Math.min(sectors - 1, Math.max(0, Math.floor(normalizedPos * sectors)));
+
+          if (params.occlusion === 'raycast' && ctx.hasInteriorObstacles !== false) {
+            let couldImprove = dist < (bestSectorDist[sectorIdx] as number);
+            if (!couldImprove) {
+              for (let t = 0; t < tags.length; t += 1) {
+                if (other.tags.has(tags[t] as string) && dist < (bestTagDist[t] as number)) {
+                  couldImprove = true;
+                  break;
+                }
+              }
+            }
+            if (!couldImprove && emitFeatures && other.appearanceFeatures !== undefined) {
+              couldImprove = dist < bestFeatDist;
+            }
+            if (!couldImprove) continue;
+
+            rayDir.x = dx;
+            rayDir.y = dy;
+            const hit = ctx.castRay(ctx.position, rayDir, dist, COLLISION_GROUP.WALL);
             if (
               hit !== null &&
               hit.entityId !== other.entityId &&
@@ -187,9 +262,6 @@ export const visionSensor = defineSensor({
               continue;
             }
           }
-
-          const normalizedPos = (relAngle + halfFov) / params.fovRadians;
-          const sectorIdx = Math.min(sectors - 1, Math.max(0, Math.floor(normalizedPos * sectors)));
 
           if (dist < (bestSectorDist[sectorIdx] as number)) {
             bestSectorDist[sectorIdx] = dist;
@@ -242,6 +314,90 @@ export const visionSensor = defineSensor({
           out.set(fLightH as PortHandle, bestFeatLight);
           out.set(fShapeH as PortHandle, bestFeatShape);
           out.set(fPartsH as PortHandle, bestFeatParts);
+        }
+
+        if (detectObstacles) {
+          const leftAngle = ctx.angle - obstacleSpread;
+          const rightAngle = ctx.angle + obstacleSpread;
+          const bounds = ctx.worldBounds;
+          if (ctx.hasInteriorObstacles === false && bounds !== undefined) {
+            const ox = ctx.position.x;
+            const oy = ctx.position.y;
+            if (
+              ox > obstacleRange &&
+              ox < bounds.width - obstacleRange &&
+              oy > obstacleRange &&
+              oy < bounds.height - obstacleRange
+            ) {
+              out.set(obsLeftH as PortHandle, 0);
+              out.set(obsFrontH as PortHandle, 0);
+              out.set(obsRightH as PortHandle, 0);
+            } else {
+              out.set(
+                obsLeftH as PortHandle,
+                boundaryRayProximity(
+                  ox,
+                  oy,
+                  Math.cos(leftAngle),
+                  Math.sin(leftAngle),
+                  bounds.width,
+                  bounds.height,
+                  obstacleRange,
+                  invObstacleRange,
+                ),
+              );
+              out.set(
+                obsFrontH as PortHandle,
+                boundaryRayProximity(
+                  ox,
+                  oy,
+                  Math.cos(ctx.angle),
+                  Math.sin(ctx.angle),
+                  bounds.width,
+                  bounds.height,
+                  obstacleRange,
+                  invObstacleRange,
+                ),
+              );
+              out.set(
+                obsRightH as PortHandle,
+                boundaryRayProximity(
+                  ox,
+                  oy,
+                  Math.cos(rightAngle),
+                  Math.sin(rightAngle),
+                  bounds.width,
+                  bounds.height,
+                  obstacleRange,
+                  invObstacleRange,
+                ),
+              );
+            }
+          } else {
+            rayDir.x = Math.cos(leftAngle);
+            rayDir.y = Math.sin(leftAngle);
+            const leftHit = ctx.castRay(ctx.position, rayDir, obstacleRange, COLLISION_GROUP.WALL);
+            out.set(
+              obsLeftH as PortHandle,
+              leftHit !== null ? clamp(1 - leftHit.distance * invObstacleRange, 0, 1) : 0,
+            );
+
+            rayDir.x = Math.cos(ctx.angle);
+            rayDir.y = Math.sin(ctx.angle);
+            const frontHit = ctx.castRay(ctx.position, rayDir, obstacleRange, COLLISION_GROUP.WALL);
+            out.set(
+              obsFrontH as PortHandle,
+              frontHit !== null ? clamp(1 - frontHit.distance * invObstacleRange, 0, 1) : 0,
+            );
+
+            rayDir.x = Math.cos(rightAngle);
+            rayDir.y = Math.sin(rightAngle);
+            const rightHit = ctx.castRay(ctx.position, rayDir, obstacleRange, COLLISION_GROUP.WALL);
+            out.set(
+              obsRightH as PortHandle,
+              rightHit !== null ? clamp(1 - rightHit.distance * invObstacleRange, 0, 1) : 0,
+            );
+          }
         }
       },
     };

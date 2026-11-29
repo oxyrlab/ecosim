@@ -91,6 +91,23 @@ describe('World', () => {
     expect(() => validWorld.spawnSimpleBody({ position: { x: 1, y: 1 }, radius: 0 })).toThrow(
       InvalidParameterError,
     );
+    expect(() => validWorld.spawnWall({ position: { x: 2, y: 2 }, width: 0, height: 1 })).toThrow(
+      InvalidParameterError,
+    );
+    expect(() => validWorld.spawnWall({ position: { x: 2, y: 2 }, width: 2, height: -1 })).toThrow(
+      InvalidParameterError,
+    );
+
+    const wallId = validWorld.spawnWall({
+      position: { x: 5, y: 5 },
+      width: 4,
+      height: 0.6,
+      angle: 0.25,
+      tags: ['stone'],
+    });
+    expect(validWorld.ecs.isAlive(wallId)).toBe(true);
+    validWorld.removeEntity(wallId);
+    expect(validWorld.ecs.isAlive(wallId)).toBe(false);
     validWorld.free();
   });
 });

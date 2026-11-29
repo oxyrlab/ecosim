@@ -7,7 +7,7 @@ describe('rabbit reference blueprint', () => {
     const validated = validateAnimalBlueprint(RABBIT_BLUEPRINT);
     expect(validated.ruleReport.ok).toBe(true);
     expect(validated.parsedSensors).toHaveLength(5);
-    expect(validated.parsedBrainModules).toHaveLength(5);
+    expect(validated.parsedBrainModules).toHaveLength(7);
     expect(validated.parsedActuators).toHaveLength(4);
     expect(validated.wiring.diagnostics.unmergedFanIns).toEqual([]);
   });

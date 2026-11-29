@@ -26,6 +26,13 @@ describe('scenario', () => {
     expect(empty.initialSpawns).toHaveLength(0);
     expect(getBuiltinScenario('meadow', 42)).toEqual(a);
     expect(getBuiltinScenario('sandbox', 7)).toEqual(empty);
+    expect(getBuiltinScenario('rabbit-reproduction-5', 42).name).toBe('rabbit-reproduction-5');
+    const lab = getBuiltinScenario('rabbit-behavior-lab', 42);
+    expect(lab.name).toBe('rabbit-behavior-lab');
+    expect((lab.initialObstacles ?? []).length).toBeGreaterThan(0);
+    expect(parseScenarioJson(serializeScenario(lab)).initialObstacles).toEqual(
+      lab.initialObstacles,
+    );
     expect(() => getBuiltinScenario('nonexistent')).toThrow(InvalidParameterError);
   });
 

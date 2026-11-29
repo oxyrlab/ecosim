@@ -2,6 +2,7 @@ import { InvalidParameterError } from '@core/index';
 import {
   createDefaultMeadowScenario,
   createEmptySandboxScenario,
+  createRabbitBehaviorLabScenario,
   createRabbitForagingScenario,
   createRabbitReproductionScenario,
   createRabbitStarvationScenario,
@@ -126,6 +127,14 @@ export const SCENARIO_PRESETS: readonly ScenarioPreset[] = Object.freeze([
     description:
       '5 well-fed rabbits (3 female, 2 male) in a lush 16x16m grass glade to observe sexual reproduction and newborn growth.',
     create: createRabbitReproductionScenario,
+  },
+  {
+    id: 'rabbit-behavior-lab',
+    label: 'Lab: Rabbit Behavior & Obstacles (Walls & Rocks)',
+    category: 'ecosystem',
+    description:
+      '4 rabbits in a 24x24m arena with interior stone walls, an L-corner, rocks, and grass patches to inspect resting, wandering, wall avoidance, and foraging.',
+    create: createRabbitBehaviorLabScenario,
   },
   {
     id: 'empty-sandbox',

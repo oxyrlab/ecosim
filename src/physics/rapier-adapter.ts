@@ -414,6 +414,7 @@ export function createRapierPhysicsAdapterSync(): PhysicsAdapter {
       direction: Vec2,
       maxDistance: number,
       excludeBody?: BodyHandle,
+      collisionMask?: number,
     ): RaycastHit | null {
       assertNotFreed();
       assertFiniteVec2('origin', origin, 'RapierPhysicsAdapter.castRay');
@@ -442,12 +443,16 @@ export function createRapierPhysicsAdapterSync(): PhysicsAdapter {
         excludeBody !== undefined && activeBodies.has(excludeBody)
           ? (world.getRigidBody(excludeBody) ?? undefined)
           : undefined;
+      const filterGroups =
+        collisionMask !== undefined
+          ? packInteractionGroups(COLLISION_GROUP.ALL, collisionMask)
+          : undefined;
       const hit = world.castRayAndGetNormal(
         ray,
         maxDistance,
         true,
         undefined,
-        undefined,
+        filterGroups,
         undefined,
         excluded,
       );

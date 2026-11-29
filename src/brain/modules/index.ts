@@ -1,24 +1,35 @@
 import { registerBrainModule } from '../module-def';
+import { avoidObstacleModule } from './avoid-obstacle';
 import { behaviorArbiterModule } from './behavior-arbiter';
 import { hungerDriveModule } from './hunger-drive';
 import { randomWanderModule } from './random-wander';
+import { restIdleModule } from './rest-idle';
 import { seekGradientModule } from './seek-gradient';
 
 /**
- * All shared Phase 5 brain modules automatically registered into {@link brainModuleRegistry}.
+ * All shared built-in brain modules automatically registered into {@link brainModuleRegistry}.
  */
 export const BUILTIN_BRAIN_MODULES = [
   hungerDriveModule,
   seekGradientModule,
   randomWanderModule,
+  avoidObstacleModule,
+  restIdleModule,
   behaviorArbiterModule,
 ] as const;
 
 registerBrainModule(hungerDriveModule);
 registerBrainModule(seekGradientModule);
 registerBrainModule(randomWanderModule);
+registerBrainModule(avoidObstacleModule);
+registerBrainModule(restIdleModule);
 registerBrainModule(behaviorArbiterModule);
 
+export {
+  avoidObstacleModule,
+  avoidObstacleParamsSchema,
+  type AvoidObstacleParams,
+} from './avoid-obstacle';
 export {
   behaviorArbiterModule,
   behaviorArbiterParamsSchema,
@@ -30,6 +41,7 @@ export {
   randomWanderParamsSchema,
   type RandomWanderParams,
 } from './random-wander';
+export { restIdleModule, restIdleParamsSchema, type RestIdleParams } from './rest-idle';
 export {
   seekGradientModule,
   seekGradientParamsSchema,

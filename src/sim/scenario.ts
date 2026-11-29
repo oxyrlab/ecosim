@@ -3,6 +3,7 @@ import type { ReproductiveOrganId } from '@body/organs';
 import { createEntityId, createSeededRng, InvalidParameterError } from '@core/index';
 import { mutationSpecSchema, ReproductionComponent, reproductionSpecSchema } from '@genome/index';
 import { computeWorldEnergy, type EnergyLedger } from '@life/index';
+import { COLLISION_GROUP } from '@physics/types';
 import type { PlantStage } from '@plants/components';
 import { spawnSpeciesEntity, speciesRegistry } from '@species/index';
 import type { World, WorldConfig } from '@world/index';
@@ -110,6 +111,42 @@ export interface ScenarioSpeciesSpawn {
 }
 
 /**
+ * Static physical obstacle placed inside a scenario arena (`rock` circle or `wall` rectangle).
+ */
+export type ScenarioObstacle =
+  | {
+      readonly shape: 'rock';
+      readonly position: { readonly x: number; readonly y: number };
+      readonly radius: number;
+      readonly color?: number | undefined;
+    }
+  | {
+      readonly shape: 'wall';
+      readonly position: { readonly x: number; readonly y: number };
+      readonly width: number;
+      readonly height: number;
+      readonly angle?: number | undefined;
+      readonly color?: number | undefined;
+    };
+
+const scenarioObstacleSchema: z.ZodType<ScenarioObstacle> = z.discriminatedUnion('shape', [
+  z.object({
+    shape: z.literal('rock'),
+    position: vec2Schema,
+    radius: z.number().finite().positive(),
+    color: z.number().int().nonnegative().optional(),
+  }),
+  z.object({
+    shape: z.literal('wall'),
+    position: vec2Schema,
+    width: z.number().finite().positive(),
+    height: z.number().finite().positive(),
+    angle: z.number().finite().optional(),
+    color: z.number().int().nonnegative().optional(),
+  }),
+]);
+
+/**
  * Serializable, replayable EcoSim scenario definition (ADR 0009).
  */
 export interface ScenarioConfig {
@@ -120,6 +157,7 @@ export interface ScenarioConfig {
   readonly enableReproduction: boolean;
   readonly initialFields: readonly ScenarioFieldPaint[];
   readonly initialSpawns: readonly ScenarioSpeciesSpawn[];
+  readonly initialObstacles?: readonly ScenarioObstacle[];
   readonly commands: readonly RecordedCommand[];
 }
 
@@ -164,6 +202,7 @@ export const scenarioConfigSchema = z.object({
       }),
     )
     .default([]),
+  initialObstacles: z.array(scenarioObstacleSchema).default([]),
   commands: z.array(recordedCommandSchema).default([]),
 });
 
@@ -514,6 +553,108 @@ export function createRabbitReproductionScenario(seed = 42): ScenarioConfig {
 }
 
 /**
+ * Builds a 24x24 m behavioral test arena (`rabbit-behavior-lab`) with interior stone walls,
+ * an L-shaped corner pocket, scattered rocks, grass patches on both sides of the divider, and
+ * 4 rabbits at varied satiety levels to observe resting, wandering, obstacle avoidance, and foraging.
+ */
+export function createRabbitBehaviorLabScenario(seed = 42): ScenarioConfig {
+  const rng = createSeededRng(seed);
+  const width = 24;
+  const height = 24;
+
+  const initialObstacles: ScenarioObstacle[] = [
+    // Upper-left L-shaped corner pocket to test corner detection & smooth escape
+    { shape: 'wall', position: { x: 7.5, y: 6.5 }, width: 6.0, height: 0.6 },
+    { shape: 'wall', position: { x: 4.8, y: 9.5 }, width: 0.6, height: 5.4 },
+    // Central divider wall with wide top & bottom passages
+    { shape: 'wall', position: { x: 15.0, y: 12.0 }, width: 0.65, height: 8.5 },
+    // Lower-left barrier wall
+    { shape: 'wall', position: { x: 8.5, y: 18.0 }, width: 5.5, height: 0.6 },
+    // Scattered boulders across open zones
+    { shape: 'rock', position: { x: 11.2, y: 9.2 }, radius: 0.75 },
+    { shape: 'rock', position: { x: 19.5, y: 7.0 }, radius: 0.85 },
+    { shape: 'rock', position: { x: 19.2, y: 17.5 }, radius: 0.8 },
+    { shape: 'rock', position: { x: 6.5, y: 14.2 }, radius: 0.6 },
+  ];
+
+  const grassCoords: ReadonlyArray<readonly [number, number]> = [
+    [3.0, 3.2],
+    [10.2, 3.5],
+    [12.4, 14.8],
+    [9.4, 14.2],
+    [4.2, 20.6],
+    [11.8, 21.0],
+    [18.2, 3.6],
+    [21.4, 10.6],
+    [18.0, 12.6],
+    [21.2, 15.0],
+    [17.6, 20.8],
+    [21.0, 21.2],
+  ];
+  const stages: readonly PlantStage[] = ['mature', 'flowering', 'fruiting', 'mature'];
+  const initialSpawns: ScenarioSpeciesSpawn[] = grassCoords.map(([gx, gy], idx) => ({
+    speciesId: 'grass',
+    position: {
+      x: Number((gx + rng.nextRange(-0.25, 0.25)).toFixed(3)),
+      y: Number((gy + rng.nextRange(-0.25, 0.25)).toFixed(3)),
+    },
+    plantStage: stages[idx % stages.length],
+  }));
+
+  const rabbitSpecs: ReadonlyArray<{
+    readonly x: number;
+    readonly y: number;
+    readonly angle: number;
+    readonly organ: ReproductiveOrganId;
+    readonly energy: number;
+  }> = [
+    // Well-fed rabbit in open west meadow -> demonstrates stationary resting & calm wandering
+    { x: 9.5, y: 11.5, angle: 0.4, organ: 'reproductive-female', energy: 88 },
+    // Rabbit placed facing directly into the L-shaped corner pocket -> tests corner escape
+    { x: 6.6, y: 8.2, angle: -Math.PI * 0.75, organ: 'reproductive-male', energy: 84 },
+    // Hungry rabbit near lower barrier -> demonstrates obstacle avoidance while seeking grass
+    { x: 7.8, y: 16.2, angle: Math.PI * 0.5, organ: 'reproductive-female', energy: 46 },
+    // Moderately hungry rabbit on east side of divider -> demonstrates rock steering & foraging
+    { x: 18.6, y: 10.5, angle: Math.PI, organ: 'reproductive-male', energy: 52 },
+  ];
+
+  for (const r of rabbitSpecs) {
+    initialSpawns.push({
+      speciesId: 'rabbit',
+      position: {
+        x: Number((r.x + rng.nextRange(-0.12, 0.12)).toFixed(3)),
+        y: Number((r.y + rng.nextRange(-0.12, 0.12)).toFixed(3)),
+      },
+      angle: Number((r.angle + rng.nextRange(-0.15, 0.15)).toFixed(4)),
+      reproductiveOrgan: r.organ,
+      initialEnergy: r.energy,
+    });
+  }
+
+  return {
+    version: 1,
+    name: 'rabbit-behavior-lab',
+    description:
+      'Behavior test arena (24x24m) with stone walls, an L-shaped corner, rocks, grass patches, and 4 rabbits to observe resting, wandering, obstacle avoidance, and foraging.',
+    world: {
+      seed,
+      widthMeters: width,
+      heightMeters: height,
+      gridCols: 24,
+      gridRows: 24,
+    },
+    enableReproduction: false,
+    initialFields: [
+      { fieldName: 'soil.nutrients', x: 12, y: 12, radiusMeters: 16, value: 8, mode: 'set' },
+      { fieldName: 'soil.moisture', x: 12, y: 12, radiusMeters: 16, value: 0.72, mode: 'set' },
+    ],
+    initialSpawns,
+    initialObstacles,
+    commands: [],
+  };
+}
+
+/**
  * Resolves a built-in scenario preset by name or alias.
  */
 export function getBuiltinScenario(name: string, seed = 42): ScenarioConfig {
@@ -534,6 +675,10 @@ export function getBuiltinScenario(name: string, seed = 42): ScenarioConfig {
     case 'rabbit-reproduction-5':
     case 'reproduction':
       return createRabbitReproductionScenario(seed);
+    case 'rabbit-behavior':
+    case 'rabbit-behavior-lab':
+    case 'behavior-lab':
+      return createRabbitBehaviorLabScenario(seed);
     case 'empty':
     case 'sandbox':
     case 'empty-sandbox':
@@ -542,15 +687,15 @@ export function getBuiltinScenario(name: string, seed = 42): ScenarioConfig {
       throw new InvalidParameterError(
         'scenarioName',
         name,
-        "one of ['default-meadow', 'rabbit-starvation-5', 'rabbit-foraging-5', 'rabbit-reproduction-5', 'empty-sandbox']",
+        "one of ['default-meadow', 'rabbit-starvation-5', 'rabbit-foraging-5', 'rabbit-reproduction-5', 'rabbit-behavior-lab', 'empty-sandbox']",
         'getBuiltinScenario',
       );
   }
 }
 
 /**
- * Applies a {@link ScenarioConfig}'s initial fields and species spawns to `world` and seeds
- * `ledger` with the resulting initial world energy.
+ * Applies a {@link ScenarioConfig}'s initial fields, static obstacles, and species spawns to
+ * `world` and seeds `ledger` with the resulting initial world energy.
  */
 export function applyScenarioToWorld(
   world: World,
@@ -567,6 +712,28 @@ export function applyScenarioToWorld(
         paint.value,
         paint.mode ?? 'set',
       );
+    }
+  }
+
+  for (const obstacle of scenario.initialObstacles ?? []) {
+    if (obstacle.shape === 'wall') {
+      world.spawnWall({
+        position: obstacle.position,
+        width: obstacle.width,
+        height: obstacle.height,
+        ...(obstacle.angle !== undefined ? { angle: obstacle.angle } : {}),
+        ...(obstacle.color !== undefined ? { color: obstacle.color } : {}),
+      });
+    } else {
+      world.spawnSimpleBody({
+        position: obstacle.position,
+        radius: obstacle.radius,
+        bodyKind: 'fixed',
+        collisionGroup: COLLISION_GROUP.WALL,
+        kind: 1,
+        color: obstacle.color ?? 0x64748b,
+        tags: ['obstacle', 'rock'],
+      });
     }
   }
 

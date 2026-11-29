@@ -2,7 +2,7 @@ import { Application, Container, Graphics, Rectangle, Sprite, type Texture } fro
 import { REPRODUCTIVE_ORGAN_COLORS } from '@body/organs';
 import { clamp, type Vec2 } from '@core/index';
 import type { FieldHeatmapSnapshot } from '@sim/simulation';
-import { SNAPSHOT_STRIDE, type RenderSnapshot } from '@sim/snapshot';
+import { SNAPSHOT_STRIDE, WALL_SNAPSHOT_STRIDE, type RenderSnapshot } from '@sim/snapshot';
 import { Camera } from './camera';
 import { mapFieldValueToCellStyle } from './heatmap';
 import { getObjectSpriteSpecForKind } from './object-shapes';
@@ -229,8 +229,9 @@ export class EcoSimRenderer {
       this.camera.resize(width, height);
     }
 
-    // 1. Organic meadow terrain + subtle topographic grid
+    // 1. Organic meadow terrain + subtle topographic grid + static rectangular walls
     this.renderTerrain(snapshot.worldWidth, snapshot.worldHeight);
+    this.renderWalls(snapshot);
 
     // 2. Optional field heatmap layer
     this.renderHeatmap();
@@ -418,6 +419,73 @@ export class EcoSimRenderer {
     // Clean earthy arena frame
     bg.rect(topLeft.x, topLeft.y, arenaW, arenaH);
     bg.stroke({ color: MEADOW_TERRAIN_COLORS.borderStroke, width: 2.5 });
+  }
+
+  private renderWalls(snapshot: RenderSnapshot): void {
+    const walls = snapshot.walls;
+    const wallCount = snapshot.wallCount ?? 0;
+    if (walls === undefined || wallCount <= 0) return;
+
+    const bg = this.backgroundGraphics;
+    const ppm = this.camera.pixelsPerMeter;
+
+    const drawRotatedBox = (
+      cx: number,
+      cy: number,
+      hw: number,
+      hh: number,
+      cos: number,
+      sin: number,
+    ): void => {
+      bg.poly(
+        [
+          cx + (-hw * cos - -hh * sin),
+          cy + (-hw * sin + -hh * cos),
+          cx + (hw * cos - -hh * sin),
+          cy + (hw * sin + -hh * cos),
+          cx + (hw * cos - hh * sin),
+          cy + (hw * sin + hh * cos),
+          cx + (-hw * cos - hh * sin),
+          cy + (-hw * sin + hh * cos),
+        ],
+        true,
+      );
+    };
+
+    for (let i = 0; i < wallCount; i += 1) {
+      const offset = i * WALL_SNAPSHOT_STRIDE;
+      const wx = walls[offset] ?? 0;
+      const wy = walls[offset + 1] ?? 0;
+      const w = walls[offset + 2] ?? 1;
+      const h = walls[offset + 3] ?? 0.4;
+      const angle = walls[offset + 4] ?? 0;
+      const color = walls[offset + 5] ?? 0x475569;
+
+      const boundR = Math.hypot(w * 0.5, h * 0.5) + 0.3;
+      if (!this.camera.isCircleVisible(wx, wy, boundR)) continue;
+
+      const center = this.camera.worldToScreen(wx, wy);
+      const hw = w * 0.5 * ppm;
+      const hh = h * 0.5 * ppm;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+
+      // Soft ground contact shadow
+      drawRotatedBox(center.x + 0.08 * ppm, center.y + 0.1 * ppm, hw, hh, cos, sin);
+      bg.fill({ color: 0x020617, alpha: 0.34 });
+
+      // Main stone wall body
+      drawRotatedBox(center.x, center.y, hw, hh, cos, sin);
+      bg.fill({ color, alpha: 0.96 });
+      bg.stroke({ color: 0x1e293b, width: Math.max(1.5, 0.06 * ppm), alpha: 0.95 });
+
+      // Subtle lighter inner top cap for tactile depth
+      const inset = Math.min(hw * 0.22, hh * 0.22, Math.max(2, 0.08 * ppm));
+      if (hw > inset + 1 && hh > inset + 1) {
+        drawRotatedBox(center.x, center.y, hw - inset, hh - inset, cos, sin);
+        bg.fill({ color: 0x94a3b8, alpha: 0.28 });
+      }
+    }
   }
 
   private acquirePooledSprite(pool: Sprite[], layer: Container, index: number): Sprite {

@@ -1,7 +1,7 @@
 # EcoSim — Milestone 2 Baseline & Development Handoff
 
-> **Status:** Milestone 1 (Phases 0–8) **Completed** · Milestone 2 **In Progress** (Visual Overhaul, Behavioral Physics, Organ-Based Sex & Ecological Benchmarks Completed)
-> **Last Updated:** 2026-11-28
+> **Status:** Milestone 1 (Phases 0–8) **Completed** · Milestone 2 **In Progress** (Visual Overhaul, Behavioral Physics, Organ-Based Sex, Rabbit Behavior & Obstacles, and Ecological Benchmarks Completed)
+> **Last Updated:** 2026-11-29
 
 ## 1. Purpose & System Nature
 
@@ -96,9 +96,17 @@ npm run bench
      - `rabbit-foraging-5` (`659 ms`): `5 → 5` (`0%` mortality), `mean |ω| = 19.2 deg/s`, `peak |ω| = 180.0 deg/s`, `EnergyLedger Δ = -0.00971 EU`.
    - **Verified Test Suite:** `145` test files / `386` tests passing, `docs:catalog` (`6` organs, `5` sensors), `typecheck`, `lint`, `docs:check`, and `vite build` green.
 
-### Next Planned Phases (Pending Prioritization)
+5. **Wall/Obstacle Perception, Stationary Rest Cycle & Rabbit Behavior Lab (`2026-11-29`):**
+   - Extended `PhysicsAdapter.castRay` (`src/physics/{types,rapier-adapter,mock-adapter}.ts`) and `SensorContext.castRay` with optional `collisionMask` filtering (`COLLISION_GROUP.WALL`) so obstacle feeler rays and occlusion raycasts respond only to boundaries, interior walls, and rocks.
+   - Added 3-ray `detectObstacles` (`obstacle.left`, `obstacle.front`, `obstacle.right`) and wall-filtered `occlusion: 'raycast'` to `vision-sensor` (`src/body/sensors/vision-sensor.ts`) with a zero-WASM analytical boundary fast path when no interior walls exist.
+   - Implemented two shared brain modules (`10` total in `brainModuleRegistry`): `avoid-obstacle` (`src/brain/modules/avoid-obstacle.ts`, smooth wall steering with short corner-escape turn hysteresis) and `rest-idle` (`src/brain/modules/rest-idle.ts`, deterministic stationary rest cycles driven by `hormone.satiety` and interrupted immediately by `hormone.adrenaline` or hunger).
+   - Wired both modules into `RABBIT_BLUEPRINT` (`src/species/rabbit/blueprint.ts`) with `hunger-drive` `threshold: 0.25` and `behavior-arbiter` priority `flee > avoid > forage > rest / wander`.
+   - Added `World.spawnWall()` + `WallObstacleComponent`, `initialObstacles` (`wall` | `rock`) on `ScenarioConfig`, wall packing in `RenderSnapshot` / `SimWorkerApi`, stone wall rendering in `EcoSimRenderer`, and the `rabbit-behavior-lab` scenario (`24×24 m` arena with L-corner, central divider wall, barrier wall, 4 boulders, 12 grass patches, and 4 rabbits) verified in `tests/scenarios/rabbit-behavior.test.ts`.
+   - **Verified Quality Gate & Benchmarks (`2026-11-29`):** `148` test files / `395` tests passing, `docs:catalog` (`10` brain modules), `format:check`, `typecheck`, `lint`, `docs:check`, `vite build`, and `npm run bench:ecology` (`rabbit-starvation-5`: `LT50 = 79.7 s`, `mean |ω| = 16.3 deg/s`; `rabbit-foraging-5`: `0%` mortality, `meanSpeed = 0.55 m/s`, `mean |ω| = 12.0 deg/s`) all green.
 
-- **Wall/obstacle perception & avoidance** (vision/whisker boundary awareness so creatures steer smoothly out of corners).
+### Next Planned Phases (Prioritized)
+
+- **Plant Growth Rate & Ecology Calibration (Immediate Next Priority):** Audit and calibrate plant growth speed (currently unrealistically fast relative to the `10 sim s = 1 ecological day` time scale) along with related plant lifecycle, reproduction/crowding, and grazing dynamics.
 - **Mate-seeking behavior module (`seek-mate`)** wired to `reproductive-sensor` signals (`mate.near`, `mate.dir`, `ready`).
-- **Additional ecological benchmark scenarios** (predator-prey dynamics, carrying capacity, multi-generation evolution).
+- **Fox obstacle perception/avoidance & additional ecological benchmark scenarios** (predator-prey dynamics, carrying capacity, multi-generation evolution).
 - **Architectural Change Rule:** Any requirement that modifies core invariants or existing ADRs must be discussed and recorded as a new ADR (`docs/adr/0011-*.md`) before implementation.

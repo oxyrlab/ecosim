@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { InvalidParameterError } from '@core/index';
-import { EnergyComponent, HealthComponent, LifecycleComponent, stepAgingSystem } from '@life/index';
+import {
+  computeWorldEnergy,
+  EnergyComponent,
+  EnergyLedger,
+  HealthComponent,
+  LifecycleComponent,
+  stepAgingSystem,
+} from '@life/index';
 import { createMockPhysicsAdapter } from '@physics/mock-adapter';
 import { PhysicsBodyComponent, World } from '@world/index';
 import { parsePlantSpeciesSpec, PlantComponent } from './components';
@@ -36,18 +43,20 @@ describe('plant lifecycle system', () => {
     stepPlantLifecycleSystem(world, 0);
     expect(plant.stage).toBe('seed');
 
-    // Germinate after germinationDelaySeconds
+    // Germinate after germinationDelaySeconds (age stays 0 while dormant seed, then starts counting upon sprouting)
     stepAgingSystem(world, 1.1);
+    expect(world.ecs.requireComponent(id, LifecycleComponent).ageSeconds).toBe(0);
     stepPlantLifecycleSystem(world, 1.1);
     expect(plant.stage).toBe('sprout');
+    expect(world.ecs.requireComponent(id, LifecycleComponent).dormant).toBe(false);
     expect(world.ecs.requireComponent(id, EnergyComponent).basalRatePerKgPerSecond).toBeCloseTo(
       spec.basalRatePerKgPerSecond,
     );
 
-    // Grow sprout organs and collider radius, then reach maturity
+    // Grow sprout organs and collider radius, then reach maturity after sproutToMatureAgeSeconds
     world.ecs.requireComponent(id, EnergyComponent).current = 12;
-    stepAgingSystem(world, 2);
-    stepPlantLifecycleSystem(world, 2);
+    stepAgingSystem(world, 3.1);
+    stepPlantLifecycleSystem(world, 3.1);
     expect(plant.stage).toBe('mature');
     expect(world.ecs.requireComponent(id, PhysicsBodyComponent).boundingRadius).toBeGreaterThan(
       initialBodyRadius,
@@ -85,19 +94,39 @@ describe('plant lifecycle system', () => {
     expect(world.ecs.requireComponent(id, HealthComponent).dead).toBe(true);
     expect(world.ecs.requireComponent(id, HealthComponent).deathCause).toBe('aging');
 
-    // Crowded seed cannot germinate
+    // Crowded same-species seed cannot germinate and recycles cleanly into soil.nutrients after seedMaxDormancySeconds
+    const ledger = new EnergyLedger();
     const crowdedSpec = parsePlantSpeciesSpec({
       speciesId: 'grass',
       germinationDelaySeconds: 0.5,
+      seedMaxDormancySeconds: 2,
       crowdingRadiusMeters: 2,
       maxNeighborsToGerminate: 0,
     });
     spawnPlant(world, crowdedSpec, { x: 4, y: 4 }, { stage: 'mature' });
     const blockedSeed = spawnPlant(world, crowdedSpec, { x: 4.5, y: 4 }, { stage: 'seed' });
-    stepPlantLifecycleSystem(world, 1);
+    // A different species nearby does NOT block germination (same-species crowding only)
+    const bushSpec = parsePlantSpeciesSpec({
+      speciesId: 'berry-bush',
+      germinationDelaySeconds: 0.5,
+      crowdingRadiusMeters: 2,
+      maxNeighborsToGerminate: 0,
+    });
+    const bushSeed = spawnPlant(world, bushSpec, { x: 4.6, y: 4 }, { stage: 'seed' });
+    ledger.recordInitialSpawn(computeWorldEnergy(world));
+
+    stepPlantLifecycleSystem(world, 1, ledger);
     expect(world.ecs.requireComponent(blockedSeed, PlantComponent).stage).toBe('seed');
+    expect(world.ecs.requireComponent(bushSeed, PlantComponent).stage).toBe('sprout');
+
+    // Exceeding seedMaxDormancySeconds recycles the blocked seed directly into soil.nutrients
+    stepPlantLifecycleSystem(world, 1.5, ledger);
+    expect(world.ecs.isAlive(blockedSeed)).toBe(false);
+    expect(world.fields.get('soil.nutrients').totalMass()).toBeGreaterThan(0);
+    expect(ledger.audit(computeWorldEnergy(world)).balanced).toBe(true);
 
     expect(() => stepPlantLifecycleSystem(world, -1)).toThrow(InvalidParameterError);
+    expect(() => stepPlantLifecycleSystem(world, 1, ledger, 0)).toThrow(InvalidParameterError);
     world.free();
   });
 });

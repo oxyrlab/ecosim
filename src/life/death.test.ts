@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createMockPhysicsAdapter } from '@physics/mock-adapter';
-import { TagsComponent, World } from '@world/index';
+import { RenderableStubComponent, TagsComponent, World } from '@world/index';
 import { CorpseComponent, EnergyComponent, HealthComponent } from './components';
 import { stepDeathSystem } from './death';
 import { computeWorldEnergy, EnergyLedger } from './energy-ledger';
@@ -89,6 +89,43 @@ describe('death system', () => {
     });
     expect(bareRecords).toHaveLength(1);
     expect(bareRecords[0]?.corpseEntityId).toBeNull();
+
+    // Dead plant with remainsKind: 'detritus' converts to scentless plant litter (kind 6, tag 'detritus'), never an animal bone corpse
+    const deadPlant = world.spawnSimpleBody({ position: { x: 2, y: 2 }, radius: 0.3 });
+    world.ecs.addComponent(deadPlant, EnergyComponent, {
+      current: 6,
+      max: 40,
+      massKg: 0.4,
+      basalRatePerKgPerSecond: 0.02,
+      brainUpkeepPerSecond: 0,
+      pendingActuatorCost: 0,
+      starvationDamagePerSecond: 2,
+      structuralEnergy: 3,
+    });
+    world.ecs.addComponent(deadPlant, HealthComponent, {
+      current: 0,
+      max: 40,
+      pendingDamage: 0,
+      recentPainPulse: 0,
+      dead: true,
+      deathCause: 'aging',
+      energyPerDamage: 1,
+      remainsKind: 'detritus',
+    });
+    const detritusRecords = stepDeathSystem(world);
+    expect(detritusRecords).toHaveLength(1);
+    const detritusId = detritusRecords[0]?.corpseEntityId;
+    expect(detritusId).not.toBeNull();
+    if (detritusId !== null && detritusId !== undefined) {
+      const detComp = world.ecs.requireComponent(detritusId, CorpseComponent);
+      expect(detComp.kind).toBe('detritus');
+      expect(detComp.scentRatePerSecond).toBe(0);
+      expect(detComp.energy).toBeCloseTo(9);
+      expect(world.ecs.requireComponent(detritusId, RenderableStubComponent).kind).toBe(6);
+      const detTags = world.ecs.requireComponent(detritusId, TagsComponent).values;
+      expect(detTags.has('detritus')).toBe(true);
+      expect(detTags.has('corpse')).toBe(false);
+    }
 
     world.free();
   });

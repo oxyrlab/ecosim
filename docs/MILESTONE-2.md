@@ -1,7 +1,7 @@
 # EcoSim — Milestone 2 Baseline & Development Handoff
 
-> **Status:** Milestone 1 (Phases 0–8) **Completed** · Milestone 2 **In Progress** (Visual Overhaul, Behavioral Physics, Organ-Based Sex, Rabbit Behavior & Obstacles, and Ecological Benchmarks Completed)
-> **Last Updated:** 2026-11-29
+> **Status:** Milestone 1 (Phases 0–8) **Completed** · Milestone 2 **In Progress** (Visual Overhaul, Behavioral Physics, Organ-Based Sex, Rabbit Behavior & Obstacles, Plant Ecology Calibration, and Ecological Benchmarks Completed)
+> **Last Updated:** 2026-12-01
 
 ## 1. Purpose & System Nature
 
@@ -104,9 +104,13 @@ npm run bench
    - Added `World.spawnWall()` + `WallObstacleComponent`, `initialObstacles` (`wall` | `rock`) on `ScenarioConfig`, wall packing in `RenderSnapshot` / `SimWorkerApi`, stone wall rendering in `EcoSimRenderer`, and the `rabbit-behavior-lab` scenario (`24×24 m` arena with L-corner, central divider wall, barrier wall, 4 boulders, 12 grass patches, and 4 rabbits) verified in `tests/scenarios/rabbit-behavior.test.ts`.
    - **Verified Quality Gate & Benchmarks (`2026-11-29`):** `148` test files / `395` tests passing, `docs:catalog` (`10` brain modules), `format:check`, `typecheck`, `lint`, `docs:check`, `vite build`, and `npm run bench:ecology` (`rabbit-starvation-5`: `LT50 = 79.7 s`, `mean |ω| = 16.3 deg/s`; `rabbit-foraging-5`: `0%` mortality, `meanSpeed = 0.55 m/s`, `mean |ω| = 12.0 deg/s`) all green.
 
+6. **Plant Ecology Calibration, Organic Detritus & Fruit Foraging (`2026-12-01`):**
+   - Added general biological `RemainsKind` (`'corpse' | 'detritus'`) on `HealthData`/`CorpseData` (`src/life/{components,death}.ts`) and `RENDER_KIND.PLANT_LITTER` (`src/render/{species-shapes,object-shapes}.ts`) so dead plants recycle cleanly as scentless plant litter instead of bone corpses.
+   - Added `LifecycleData.dormant` (`src/life/aging.ts`) so ungerminated seeds do not age into corpses, `seedMaxDormancySeconds` silent soil recycling, same-species crowding, `HealthData.regenRatePerSecond` (`src/life/health.ts`) + foliage-scaled grazing resilience, `dispersalMode: 'fruit' | 'seed'`, and `fruitIntervalSeconds` fruiting cooldown in `src/plants/`.
+   - Calibrated `grass` (`dispersalMode: 'seed'`, `maxAgeSeconds: 500`, `photosynthesisRatePerArea: 1.8`) and `berry-bush` (`dispersalMode: 'fruit'`, `maxAgeSeconds: 1000`, `fruitIntervalSeconds: 18`, `fruitLifespanSeconds: 65`, `crowdingRadiusMeters: 3.2`) to `10 sim s = 1 ecological day`, added staggered initial plant ages in `src/sim/scenario.ts`, and wired visual `forageFruit` (`seek-gradient` with `useScent: false`) into `RABBIT_BLUEPRINT`.
+
 ### Next Planned Phases (Prioritized)
 
-- **Plant Growth Rate & Ecology Calibration (Immediate Next Priority):** Audit and calibrate plant growth speed (currently unrealistically fast relative to the `10 sim s = 1 ecological day` time scale) along with related plant lifecycle, reproduction/crowding, and grazing dynamics.
 - **Mate-seeking behavior module (`seek-mate`)** wired to `reproductive-sensor` signals (`mate.near`, `mate.dir`, `ready`).
 - **Fox obstacle perception/avoidance & additional ecological benchmark scenarios** (predator-prey dynamics, carrying capacity, multi-generation evolution).
 - **Architectural Change Rule:** Any requirement that modifies core invariants or existing ADRs must be discussed and recorded as a new ADR (`docs/adr/0011-*.md`) before implementation.

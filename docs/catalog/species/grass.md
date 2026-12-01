@@ -4,12 +4,14 @@
 
 - **Kingdom:** `plant`
 - **Tags:** `plant`, `grass`
-- **Description:** Fast-growing self-pollinating ground cover providing steady energy for herbivores.
+- **Description:** Hardy self-pollinating ground cover dispersing seeds and regenerating after moderate grazing.
 
-| Property                    | Value       |
-| --------------------------- | ----------- |
-| Adult Radius                | 0.28 m      |
-| Max Energy                  | 35 EU       |
-| Photosynthesis Rate         | 8 EU/(m²·s) |
-| Pollination Radius          | 2.5 m       |
-| Fruit Energy (Flesh + Seed) | 3 + 3 EU    |
+| Property                    | Value                  |
+| --------------------------- | ---------------------- |
+| Adult Radius                | 0.28 m                 |
+| Max Energy                  | 40 EU                  |
+| Max Health                  | 72 HP (regen 0.6 HP/s) |
+| Photosynthesis Rate         | 1.25 EU/(m²·s)         |
+| Pollination Radius          | 3.5 m                  |
+| Dispersal Mode              | `seed`                 |
+| Fruit Energy (Flesh + Seed) | 3 + 3 EU               |

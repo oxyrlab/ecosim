@@ -1,6 +1,12 @@
 import { assertFiniteNumber, InvalidParameterError } from '@core/index';
 import type { World } from '@world/index';
-import { HealthComponent, type DeathCause, type HealthData } from './components';
+import {
+  EnergyComponent,
+  HealthComponent,
+  LifecycleComponent,
+  type DeathCause,
+  type HealthData,
+} from './components';
 
 /**
  * Queues damage against a {@link HealthData} component and raises its normalized `recentPainPulse`
@@ -66,6 +72,17 @@ export function stepHealthSystem(world: World, dt: number): void {
       }
     } else {
       health.recentPainPulse = 0;
+      const regen = health.regenRatePerSecond ?? 0;
+      if (regen > 0 && dt > 0 && health.current < health.max) {
+        const energy = world.ecs.getComponent(entity, EnergyComponent);
+        const lifecycle = world.ecs.getComponent(entity, LifecycleComponent);
+        const nourished = energy === undefined || energy.current >= energy.max * 0.25;
+        const active =
+          lifecycle === undefined || (lifecycle.dormant !== true && lifecycle.efficiency >= 0.99);
+        if (nourished && active) {
+          health.current = Math.min(health.max, health.current + regen * dt);
+        }
+      }
     }
   }
 }

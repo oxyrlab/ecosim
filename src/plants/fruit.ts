@@ -68,7 +68,7 @@ export function stepFruitSystem(
 
   const nutrientField = world.fields.get('soil.nutrients');
 
-  // 1. Spawn fruits from fruiting plants with sufficient surplus energy
+  // 1. Spawn fruits or directly dispersed seeds from fruiting plants with sufficient surplus energy
   for (const entity of world.ecs.query(PlantComponent, EnergyComponent, TransformComponent)) {
     const plant = world.ecs.requireComponent(entity, PlantComponent);
     if (plant.stage !== 'fruiting' || plant.carriedBy !== null) continue;
@@ -78,12 +78,51 @@ export function stepFruitSystem(
     const spec = plant.spec;
     if (plant.fruitsInCurrentCycle >= spec.maxFruitsPerCycle) continue;
 
+    if (plant.fruitCooldownSeconds > 0) {
+      plant.fruitCooldownSeconds = Math.max(0, plant.fruitCooldownSeconds - dt);
+      if (plant.fruitCooldownSeconds > 0) continue;
+    }
+
     const energy = world.ecs.requireComponent(entity, EnergyComponent);
+    const transform = world.ecs.requireComponent(entity, TransformComponent);
+
+    if (spec.dispersalMode === 'seed') {
+      const totalSeedCost = spec.seedEnergy;
+      const minReserve = Math.max(1, spec.seedEnergy);
+      if (energy.current < totalSeedCost + minReserve) continue;
+
+      const angle = world.rng.next() * Math.PI * 2;
+      const dist = plant.currentRadius + 0.35 + world.rng.next() * spec.seedDispersalRadiusMeters;
+      const r = spec.seedRadius;
+      const sx = clamp(
+        transform.x + Math.cos(angle) * dist,
+        r,
+        Math.max(r, world.config.widthMeters - r),
+      );
+      const sy = clamp(
+        transform.y + Math.sin(angle) * dist,
+        r,
+        Math.max(r, world.config.heightMeters - r),
+      );
+
+      energy.current -= totalSeedCost;
+      const seedId = spawnPlant(
+        world,
+        spec,
+        { x: sx, y: sy },
+        { stage: 'seed', initialEnergy: spec.seedEnergy, structuralEnergy: 0 },
+      );
+      plant.fruitsInCurrentCycle += 1;
+      plant.totalFruitsProduced += 1;
+      plant.fruitCooldownSeconds = spec.fruitIntervalSeconds;
+      droppedSeeds.push(seedId);
+      continue;
+    }
+
     const totalFruitCost = spec.fruitFleshEnergy + spec.seedEnergy;
     const minReserve = Math.max(1, spec.seedEnergy * 0.5);
     if (energy.current < totalFruitCost + minReserve) continue;
 
-    const transform = world.ecs.requireComponent(entity, TransformComponent);
     const angle = world.rng.next() * Math.PI * 2;
     const dist = plant.currentRadius + spec.fruitRadius + 0.08;
     const fx = clamp(
@@ -107,6 +146,7 @@ export function stepFruitSystem(
     );
     plant.fruitsInCurrentCycle += 1;
     plant.totalFruitsProduced += 1;
+    plant.fruitCooldownSeconds = spec.fruitIntervalSeconds;
     spawnedFruits.push(fruitId);
   }
 

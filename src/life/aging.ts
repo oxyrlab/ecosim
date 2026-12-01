@@ -42,6 +42,9 @@ export function stepAgingSystem(world: World, dt: number): void {
   const entities = world.ecs.query(LifecycleComponent);
   for (const entity of entities) {
     const lifecycle = world.ecs.requireComponent(entity, LifecycleComponent);
+    if (lifecycle.dormant === true) {
+      continue;
+    }
     lifecycle.ageSeconds += dt;
     lifecycle.currentScale = computeGrowthScale(lifecycle);
     lifecycle.efficiency = computeMetabolicEfficiency(lifecycle);

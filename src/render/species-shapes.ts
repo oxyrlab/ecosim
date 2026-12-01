@@ -14,6 +14,7 @@ export const RENDER_KIND = Object.freeze({
   FRUIT: 3,
   BUSH: 4,
   CORPSE: 5,
+  PLANT_LITTER: 6,
   RABBIT: 10,
   FOX: 11,
   GRASS_SEED: 20,

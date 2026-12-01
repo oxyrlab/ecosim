@@ -123,16 +123,22 @@ export function computePlantRenderKind(speciesId: string, stage: PlantStage): nu
 }
 
 /**
- * Synchronizes a plant's tags (`['plant', speciesId, stage]`) and stub render kind/color/radius.
+ * Synchronizes a plant's tags (`['seed', speciesId]` while dormant, or `['plant', speciesId, stage]`
+ * once sprouted) and stub render kind/color/radius.
  */
 export function syncPlantVisualsAndTags(world: World, entity: EntityId, stage: PlantStage): void {
   const plant = world.ecs.requireComponent(entity, PlantComponent);
   const tags = world.ecs.getComponent(entity, TagsComponent);
   if (tags !== undefined) {
     tags.values.clear();
-    tags.values.add('plant');
-    tags.values.add(plant.speciesId);
-    tags.values.add(stage);
+    if (stage === 'seed') {
+      tags.values.add('seed');
+      tags.values.add(plant.speciesId);
+    } else {
+      tags.values.add('plant');
+      tags.values.add(plant.speciesId);
+      tags.values.add(stage);
+    }
   }
   const renderable = world.ecs.getComponent(entity, RenderableStubComponent);
   if (renderable !== undefined) {
@@ -178,6 +184,9 @@ export function spawnPlant(
     ),
   };
 
+  const initialTags =
+    stage === 'seed' ? ['seed', spec.speciesId] : ['plant', spec.speciesId, stage];
+
   const entity =
     carriedBy === null
       ? world.spawnSimpleBody({
@@ -186,7 +195,7 @@ export function spawnPlant(
           bodyKind: 'fixed',
           kind: computePlantRenderKind(spec.speciesId, stage),
           color: morph.color,
-          tags: ['plant', spec.speciesId, stage],
+          tags: initialTags,
           collisionGroup: COLLISION_GROUP.PLANT,
         })
       : world.ecs.createEntity();
@@ -211,6 +220,7 @@ export function spawnPlant(
     organs: { ...morph.organs },
     pollinated: stage === 'fruiting',
     fruitsInCurrentCycle: 0,
+    fruitCooldownSeconds: 0,
     totalFruitsProduced: 0,
     currentRadius: morph.radius,
     carriedBy,
@@ -239,16 +249,19 @@ export function spawnPlant(
     minSenescenceEfficiency: 0.4,
     currentScale: morph.radius / spec.adultRadius,
     efficiency: 1,
+    dormant: stage === 'seed',
   });
 
   world.ecs.addComponent(entity, HealthComponent, {
-    current: 20,
-    max: 20,
+    current: spec.maxHealth,
+    max: spec.maxHealth,
     pendingDamage: 0,
     recentPainPulse: 0,
     dead: false,
     deathCause: 'none',
     energyPerDamage: 1,
+    remainsKind: 'detritus',
+    regenRatePerSecond: spec.healthRegenPerSecond,
   });
 
   return entity;

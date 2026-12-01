@@ -6,6 +6,13 @@ import { defineComponent } from '@core/index';
 export type DeathCause = 'none' | 'starvation' | 'damage' | 'aging';
 
 /**
+ * Biological category of decomposing remains left behind on death:
+ * - `'corpse'` — animal carcass (emits `scent.corpse`, tagged `'corpse'`, scavengeable).
+ * - `'detritus'` — organic plant litter/mulch (silent soil recycling, tagged `'detritus'`).
+ */
+export type RemainsKind = 'corpse' | 'detritus';
+
+/**
  * Energy store and metabolic parameters for any living entity (all energy in SI `EU`).
  */
 export interface EnergyData {
@@ -51,6 +58,8 @@ export interface LifecycleData {
   efficiency: number;
   /** Optional unit-scale (`scale = 1`) visual radius in meters synced to `RenderableStubComponent` during growth. */
   readonly baseRadiusMeters?: number;
+  /** When `true` (e.g. dormant seeds), biological aging is paused until germination/awakening. */
+  dormant?: boolean;
 }
 
 /**
@@ -71,6 +80,10 @@ export interface HealthData {
   deathCause: DeathCause;
   /** Energy units transferred per point of bite damage dealt to this entity (`EU / HP`). */
   readonly energyPerDamage: number;
+  /** Kind of decomposing remains created upon death (defaults to `'corpse'`). */
+  readonly remainsKind?: RemainsKind;
+  /** Optional passive health recovery rate (`HP / s`, >= 0) while well-nourished and non-senescent. */
+  readonly regenRatePerSecond?: number;
 }
 
 /**
@@ -98,6 +111,8 @@ export interface CorpseData {
   readonly scentRatePerSecond: number;
   /** Physical/visual radius in meters (> 0). */
   readonly radius: number;
+  /** Biological category of these remains (`'corpse'` for animal carcasses, `'detritus'` for plant matter). */
+  readonly kind?: RemainsKind;
 }
 
 /** ECS component storing metabolic energy reserves and upkeep parameters. */

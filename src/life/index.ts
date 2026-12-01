@@ -11,6 +11,7 @@ export {
   type EnergyData,
   type HealthData,
   type LifecycleData,
+  type RemainsKind,
 } from './components';
 export { stepDeathSystem, type DeathRecord, type DeathSystemConfig } from './death';
 export { stepDecompositionSystem } from './decomposition';

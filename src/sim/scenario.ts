@@ -238,6 +238,36 @@ export function serializeScenario(scenario: ScenarioConfig): string {
   return JSON.stringify(scenario, null, 2);
 }
 
+const INITIAL_PLANT_AGE_RANGES: Readonly<
+  Record<'grass' | 'berry-bush', Readonly<Record<PlantStage, readonly [number, number]>>>
+> = {
+  grass: {
+    seed: [0, 0],
+    sprout: [5, 22],
+    mature: [35, 180],
+    flowering: [85, 240],
+    fruiting: [95, 270],
+    senescence: [430, 480],
+  },
+  'berry-bush': {
+    seed: [0, 0],
+    sprout: [8, 45],
+    mature: [70, 340],
+    flowering: [110, 460],
+    fruiting: [130, 520],
+    senescence: [860, 960],
+  },
+};
+
+function sampleInitialPlantAge(
+  rng: ReturnType<typeof createSeededRng>,
+  speciesId: 'grass' | 'berry-bush',
+  stage: PlantStage,
+): number {
+  const [minAge, maxAge] = INITIAL_PLANT_AGE_RANGES[speciesId][stage];
+  return Number(rng.nextRange(minAge, maxAge).toFixed(2));
+}
+
 /**
  * Builds the default balanced 40x40 m meadow scenario containing `grass`, `berry-bush`, `rabbit`,
  * and `fox` placed deterministically from `seed`.
@@ -249,8 +279,8 @@ export function createDefaultMeadowScenario(seed = 42): ScenarioConfig {
   const margin = 3;
 
   const initialFields: ScenarioFieldPaint[] = [
-    { fieldName: 'soil.nutrients', x: 20, y: 20, radiusMeters: 22, value: 8, mode: 'set' },
-    { fieldName: 'soil.moisture', x: 20, y: 20, radiusMeters: 24, value: 0.7, mode: 'set' },
+    { fieldName: 'soil.nutrients', x: 20, y: 20, radiusMeters: 22, value: 10, mode: 'set' },
+    { fieldName: 'soil.moisture', x: 20, y: 20, radiusMeters: 24, value: 0.72, mode: 'set' },
   ];
 
   const initialSpawns: ScenarioSpeciesSpawn[] = [];
@@ -266,11 +296,13 @@ export function createDefaultMeadowScenario(seed = 42): ScenarioConfig {
     'sprout',
     'fruiting',
   ];
-  for (let i = 0; i < 18; i += 1) {
+  for (let i = 0; i < 24; i += 1) {
+    const plantStage = grassStages[i % grassStages.length] as PlantStage;
     initialSpawns.push({
       speciesId: 'grass',
       position: randomPos(),
-      plantStage: grassStages[i % grassStages.length],
+      plantStage,
+      initialAgeSeconds: sampleInitialPlantAge(rng, 'grass', plantStage),
     });
   }
   const bushStages: readonly PlantStage[] = [
@@ -281,11 +313,13 @@ export function createDefaultMeadowScenario(seed = 42): ScenarioConfig {
     'flowering',
     'sprout',
   ];
-  for (let i = 0; i < 6; i += 1) {
+  for (let i = 0; i < 8; i += 1) {
+    const plantStage = bushStages[i % bushStages.length] as PlantStage;
     initialSpawns.push({
       speciesId: 'berry-bush',
       position: randomPos(),
-      plantStage: bushStages[i % bushStages.length],
+      plantStage,
+      initialAgeSeconds: sampleInitialPlantAge(rng, 'berry-bush', plantStage),
     });
   }
   for (let i = 0; i < 7; i += 1) {
@@ -417,10 +451,12 @@ export function createRabbitForagingScenario(seed = 42): ScenarioConfig {
   const initialSpawns: ScenarioSpeciesSpawn[] = [];
   const grassStages: readonly PlantStage[] = ['mature', 'mature', 'flowering', 'fruiting'];
   for (let i = 0; i < 30; i += 1) {
+    const plantStage = grassStages[i % grassStages.length] as PlantStage;
     initialSpawns.push({
       speciesId: 'grass',
       position: randomPos(),
-      plantStage: grassStages[i % grassStages.length],
+      plantStage,
+      initialAgeSeconds: sampleInitialPlantAge(rng, 'grass', plantStage),
     });
   }
   const organs: readonly ReproductiveOrganId[] = [
@@ -490,17 +526,21 @@ export function createRabbitReproductionScenario(seed = 42): ScenarioConfig {
     { x: 7.2, y: 5.0 },
   ];
   for (let i = 0; i < centralGrass.length; i += 1) {
+    const plantStage = grassStages[i % grassStages.length] as PlantStage;
     initialSpawns.push({
       speciesId: 'grass',
       position: centralGrass[i] as { readonly x: number; readonly y: number },
-      plantStage: grassStages[i % grassStages.length],
+      plantStage,
+      initialAgeSeconds: sampleInitialPlantAge(rng, 'grass', plantStage),
     });
   }
   for (let i = 0; i < 8; i += 1) {
+    const plantStage = grassStages[i % grassStages.length] as PlantStage;
     initialSpawns.push({
       speciesId: 'grass',
       position: randomPos(),
-      plantStage: grassStages[i % grassStages.length],
+      plantStage,
+      initialAgeSeconds: sampleInitialPlantAge(rng, 'grass', plantStage),
     });
   }
 
@@ -592,14 +632,18 @@ export function createRabbitBehaviorLabScenario(seed = 42): ScenarioConfig {
     [21.0, 21.2],
   ];
   const stages: readonly PlantStage[] = ['mature', 'flowering', 'fruiting', 'mature'];
-  const initialSpawns: ScenarioSpeciesSpawn[] = grassCoords.map(([gx, gy], idx) => ({
-    speciesId: 'grass',
-    position: {
-      x: Number((gx + rng.nextRange(-0.25, 0.25)).toFixed(3)),
-      y: Number((gy + rng.nextRange(-0.25, 0.25)).toFixed(3)),
-    },
-    plantStage: stages[idx % stages.length],
-  }));
+  const initialSpawns: ScenarioSpeciesSpawn[] = grassCoords.map(([gx, gy], idx) => {
+    const plantStage = stages[idx % stages.length] as PlantStage;
+    return {
+      speciesId: 'grass',
+      position: {
+        x: Number((gx + rng.nextRange(-0.25, 0.25)).toFixed(3)),
+        y: Number((gy + rng.nextRange(-0.25, 0.25)).toFixed(3)),
+      },
+      plantStage,
+      initialAgeSeconds: sampleInitialPlantAge(rng, 'grass', plantStage),
+    };
+  });
 
   const rabbitSpecs: ReadonlyArray<{
     readonly x: number;
@@ -655,6 +699,221 @@ export function createRabbitBehaviorLabScenario(seed = 42): ScenarioConfig {
 }
 
 /**
+ * Builds the overgrazing collapse benchmark (`grazing-collapse-4`): 6 rabbits in a compact 16x16 m
+ * enclosure with only 5 grass patches (demand ~2.4x daily pasture regrowth), verifying overgrazing
+ * depletes the meadow and leads to herbivore starvation (Myers & Poole 1963 / INRAE).
+ */
+export function createGrazingCollapseScenario(seed = 42): ScenarioConfig {
+  const rng = createSeededRng(seed);
+  const width = 16;
+  const height = 16;
+  const margin = 2;
+  const randomPos = () => ({
+    x: Number(rng.nextRange(margin, width - margin).toFixed(3)),
+    y: Number(rng.nextRange(margin, height - margin).toFixed(3)),
+  });
+
+  const initialSpawns: ScenarioSpeciesSpawn[] = [];
+  const grassCoords: ReadonlyArray<readonly [number, number]> = [
+    [5.0, 5.0],
+    [11.0, 5.0],
+    [8.0, 8.0],
+    [5.0, 11.0],
+    [11.0, 11.0],
+  ];
+  for (const [gx, gy] of grassCoords) {
+    initialSpawns.push({
+      speciesId: 'grass',
+      position: {
+        x: Number((gx + rng.nextRange(-0.4, 0.4)).toFixed(3)),
+        y: Number((gy + rng.nextRange(-0.4, 0.4)).toFixed(3)),
+      },
+      plantStage: 'mature',
+      initialAgeSeconds: sampleInitialPlantAge(rng, 'grass', 'mature'),
+    });
+  }
+
+  const organs: readonly ReproductiveOrganId[] = [
+    'reproductive-female',
+    'reproductive-female',
+    'reproductive-female',
+    'reproductive-male',
+    'reproductive-male',
+    'reproductive-male',
+  ];
+  for (const organ of organs) {
+    initialSpawns.push({
+      speciesId: 'rabbit',
+      position: randomPos(),
+      angle: Number((rng.next() * Math.PI * 2).toFixed(4)),
+      reproductiveOrgan: organ,
+    });
+  }
+
+  return {
+    version: 1,
+    name: 'grazing-collapse-4',
+    description:
+      'Overgrazing collapse benchmark: 6 rabbits in a 16x16m paddock with only 5 grass patches (demand exceeds daily regrowth).',
+    world: {
+      seed,
+      widthMeters: width,
+      heightMeters: height,
+      gridCols: 16,
+      gridRows: 16,
+    },
+    enableReproduction: false,
+    initialFields: [
+      { fieldName: 'soil.nutrients', x: 8, y: 8, radiusMeters: 12, value: 8, mode: 'set' },
+      { fieldName: 'soil.moisture', x: 8, y: 8, radiusMeters: 12, value: 0.72, mode: 'set' },
+    ],
+    initialSpawns,
+    commands: [],
+  };
+}
+
+/**
+ * Builds the dynamic grazing equilibrium benchmark (`grazing-equilibrium-4`): 4 rabbits in a
+ * 22x22 m pasture with 18 grass patches ("take half, leave half" ~45–55% daily regrowth harvest),
+ * verifying long-term herbivore survival without runaway plant expansion.
+ */
+export function createGrazingEquilibriumScenario(seed = 42): ScenarioConfig {
+  const rng = createSeededRng(seed);
+  const width = 22;
+  const height = 22;
+  const margin = 2.2;
+  const randomPos = () => ({
+    x: Number(rng.nextRange(margin, width - margin).toFixed(3)),
+    y: Number(rng.nextRange(margin, height - margin).toFixed(3)),
+  });
+
+  const initialSpawns: ScenarioSpeciesSpawn[] = [];
+  const grassStages: readonly PlantStage[] = ['mature', 'mature', 'flowering', 'mature'];
+  for (let i = 0; i < 18; i += 1) {
+    const col = i % 5;
+    const row = Math.floor(i / 5);
+    const gx = 3.0 + col * 4.0 + rng.nextRange(-0.7, 0.7);
+    const gy = 3.2 + row * 5.0 + rng.nextRange(-0.7, 0.7);
+    const plantStage = grassStages[i % grassStages.length] as PlantStage;
+    initialSpawns.push({
+      speciesId: 'grass',
+      position: {
+        x: Number(Math.min(width - margin, Math.max(margin, gx)).toFixed(3)),
+        y: Number(Math.min(height - margin, Math.max(margin, gy)).toFixed(3)),
+      },
+      plantStage,
+      initialAgeSeconds: sampleInitialPlantAge(rng, 'grass', plantStage),
+    });
+  }
+
+  const organs: readonly ReproductiveOrganId[] = [
+    'reproductive-female',
+    'reproductive-female',
+    'reproductive-male',
+    'reproductive-male',
+  ];
+  for (const organ of organs) {
+    initialSpawns.push({
+      speciesId: 'rabbit',
+      position: randomPos(),
+      angle: Number((rng.next() * Math.PI * 2).toFixed(4)),
+      reproductiveOrgan: organ,
+    });
+  }
+
+  return {
+    version: 1,
+    name: 'grazing-equilibrium-4',
+    description:
+      'Dynamic grazing equilibrium benchmark: 4 rabbits in a 22x22m pasture with 18 grass patches balancing intake against regrowth.',
+    world: {
+      seed,
+      widthMeters: width,
+      heightMeters: height,
+      gridCols: 22,
+      gridRows: 22,
+    },
+    enableReproduction: false,
+    initialFields: [
+      { fieldName: 'soil.nutrients', x: 11, y: 11, radiusMeters: 16, value: 10, mode: 'set' },
+      { fieldName: 'soil.moisture', x: 11, y: 11, radiusMeters: 16, value: 0.72, mode: 'set' },
+    ],
+    initialSpawns,
+    commands: [],
+  };
+}
+
+/**
+ * Builds the natural plant expansion benchmark (`grazing-expansion-4`): 2 rabbits under light
+ * grazing pressure in a fertile 30x30 m meadow starting with 10 grass patches and 4 berry bushes,
+ * verifying gradual flora expansion bounded by crowding and soil carrying capacity.
+ */
+export function createGrazingExpansionScenario(seed = 42): ScenarioConfig {
+  const rng = createSeededRng(seed);
+  const width = 30;
+  const height = 30;
+  const margin = 3;
+  const randomPos = () => ({
+    x: Number(rng.nextRange(margin, width - margin).toFixed(3)),
+    y: Number(rng.nextRange(margin, height - margin).toFixed(3)),
+  });
+
+  const initialSpawns: ScenarioSpeciesSpawn[] = [];
+  const grassStages: readonly PlantStage[] = ['mature', 'flowering', 'fruiting', 'mature'];
+  for (let i = 0; i < 10; i += 1) {
+    const plantStage = grassStages[i % grassStages.length] as PlantStage;
+    initialSpawns.push({
+      speciesId: 'grass',
+      position: randomPos(),
+      plantStage,
+      initialAgeSeconds: sampleInitialPlantAge(rng, 'grass', plantStage),
+    });
+  }
+
+  const bushStages: readonly PlantStage[] = ['fruiting', 'flowering', 'mature', 'fruiting'];
+  for (let i = 0; i < 4; i += 1) {
+    const plantStage = bushStages[i % bushStages.length] as PlantStage;
+    initialSpawns.push({
+      speciesId: 'berry-bush',
+      position: randomPos(),
+      plantStage,
+      initialAgeSeconds: sampleInitialPlantAge(rng, 'berry-bush', plantStage),
+    });
+  }
+
+  const organs: readonly ReproductiveOrganId[] = ['reproductive-female', 'reproductive-male'];
+  for (const organ of organs) {
+    initialSpawns.push({
+      speciesId: 'rabbit',
+      position: randomPos(),
+      angle: Number((rng.next() * Math.PI * 2).toFixed(4)),
+      reproductiveOrgan: organ,
+    });
+  }
+
+  return {
+    version: 1,
+    name: 'grazing-expansion-4',
+    description:
+      'Natural plant expansion benchmark: 2 rabbits under light grazing in a 30x30m meadow with 10 grass patches and 4 berry bushes.',
+    world: {
+      seed,
+      widthMeters: width,
+      heightMeters: height,
+      gridCols: 30,
+      gridRows: 30,
+    },
+    enableReproduction: false,
+    initialFields: [
+      { fieldName: 'soil.nutrients', x: 15, y: 15, radiusMeters: 22, value: 8, mode: 'set' },
+      { fieldName: 'soil.moisture', x: 15, y: 15, radiusMeters: 22, value: 0.72, mode: 'set' },
+    ],
+    initialSpawns,
+    commands: [],
+  };
+}
+
+/**
  * Resolves a built-in scenario preset by name or alias.
  */
 export function getBuiltinScenario(name: string, seed = 42): ScenarioConfig {
@@ -679,6 +938,15 @@ export function getBuiltinScenario(name: string, seed = 42): ScenarioConfig {
     case 'rabbit-behavior-lab':
     case 'behavior-lab':
       return createRabbitBehaviorLabScenario(seed);
+    case 'grazing-collapse':
+    case 'grazing-collapse-4':
+      return createGrazingCollapseScenario(seed);
+    case 'grazing-equilibrium':
+    case 'grazing-equilibrium-4':
+      return createGrazingEquilibriumScenario(seed);
+    case 'grazing-expansion':
+    case 'grazing-expansion-4':
+      return createGrazingExpansionScenario(seed);
     case 'empty':
     case 'sandbox':
     case 'empty-sandbox':
@@ -687,7 +955,7 @@ export function getBuiltinScenario(name: string, seed = 42): ScenarioConfig {
       throw new InvalidParameterError(
         'scenarioName',
         name,
-        "one of ['default-meadow', 'rabbit-starvation-5', 'rabbit-foraging-5', 'rabbit-reproduction-5', 'rabbit-behavior-lab', 'empty-sandbox']",
+        "one of ['default-meadow', 'rabbit-starvation-5', 'rabbit-foraging-5', 'rabbit-reproduction-5', 'rabbit-behavior-lab', 'grazing-collapse-4', 'grazing-equilibrium-4', 'grazing-expansion-4', 'empty-sandbox']",
         'getBuiltinScenario',
       );
   }

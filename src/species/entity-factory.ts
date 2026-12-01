@@ -306,7 +306,14 @@ export function spawnSpeciesEntity(
   assertFiniteVec2('position', position, 'spawnSpeciesEntity');
 
   if (blueprint.kingdom === 'plant') {
-    return spawnPlant(world, blueprint.plantSpec, position, options.plantOptions);
+    const mergedPlantOptions: SpawnPlantOptions = {
+      ...(options.initialEnergy !== undefined ? { initialEnergy: options.initialEnergy } : {}),
+      ...(options.initialAgeSeconds !== undefined
+        ? { initialAgeSeconds: options.initialAgeSeconds }
+        : {}),
+      ...options.plantOptions,
+    };
+    return spawnPlant(world, blueprint.plantSpec, position, mergedPlantOptions);
   }
 
   const sampledMaxAge =

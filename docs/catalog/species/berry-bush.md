@@ -4,12 +4,14 @@
 
 - **Kingdom:** `plant`
 - **Tags:** `plant`, `berry-bush`
-- **Description:** Woody flowering shrub producing nutrient-rich berries dispersed by herbivores.
+- **Description:** Long-lived woody flowering shrub producing nutrient-rich berries dispersed by herbivores.
 
-| Property                    | Value       |
-| --------------------------- | ----------- |
-| Adult Radius                | 0.48 m      |
-| Max Energy                  | 70 EU       |
-| Photosynthesis Rate         | 9 EU/(m²·s) |
-| Pollination Radius          | 5 m         |
-| Fruit Energy (Flesh + Seed) | 10 + 4 EU   |
+| Property                    | Value                    |
+| --------------------------- | ------------------------ |
+| Adult Radius                | 0.48 m                   |
+| Max Energy                  | 90 EU                    |
+| Max Health                  | 100 HP (regen 0.45 HP/s) |
+| Photosynthesis Rate         | 1.15 EU/(m²·s)           |
+| Pollination Radius          | 7 m                      |
+| Dispersal Mode              | `fruit`                  |
+| Fruit Energy (Flesh + Seed) | 12 + 4 EU                |

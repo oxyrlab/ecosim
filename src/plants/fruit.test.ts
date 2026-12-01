@@ -149,6 +149,52 @@ describe('fruit system', () => {
     ]);
     expect(stepFruitSystem(world, 0.5).spawnedFruits).toEqual([]);
 
+    // Paced fruiting cooldown (`fruitIntervalSeconds`) spaces consecutive fruit spawns
+    const pacedSpec = parsePlantSpeciesSpec({
+      speciesId: 'paced-bush',
+      fruitFleshEnergy: 5,
+      seedEnergy: 3,
+      maxFruitsPerCycle: 2,
+      fruitIntervalSeconds: 4,
+    });
+    const pacedBush = spawnPlant(
+      world,
+      pacedSpec,
+      { x: 16, y: 6 },
+      { stage: 'fruiting', initialEnergy: 40 },
+    );
+    const pLedger = new EnergyLedger();
+    pLedger.recordInitialSpawn(computeWorldEnergy(world));
+    expect(stepFruitSystem(world, 1, pLedger).spawnedFruits).toHaveLength(1);
+    // Still cooling down after 2s -> 0 fruits spawned
+    expect(stepFruitSystem(world, 2, pLedger).spawnedFruits).toHaveLength(0);
+    // Cooldown finishes after another 2s -> 2nd fruit spawns cleanly
+    expect(stepFruitSystem(world, 2, pLedger).spawnedFruits).toHaveLength(1);
+    expect(world.ecs.requireComponent(pacedBush, PlantComponent).fruitsInCurrentCycle).toBe(2);
+    expect(pLedger.audit(computeWorldEnergy(world)).balanced).toBe(true);
+
+    // Direct seed dispersal mode (`dispersalMode: 'seed'`) scatters rooted seeds without spawning fleshy fruits
+    const seedSpec = parsePlantSpeciesSpec({
+      speciesId: 'wind-grass',
+      dispersalMode: 'seed',
+      seedEnergy: 3,
+      maxFruitsPerCycle: 1,
+      seedDispersalRadiusMeters: 2,
+    });
+    const grass = spawnPlant(
+      world,
+      seedSpec,
+      { x: 8, y: 16 },
+      { stage: 'fruiting', initialEnergy: 20 },
+    );
+    const sLedger = new EnergyLedger();
+    sLedger.recordInitialSpawn(computeWorldEnergy(world));
+    const seedRes = stepFruitSystem(world, 1, sLedger);
+    expect(seedRes.spawnedFruits).toHaveLength(0);
+    expect(seedRes.droppedSeeds).toHaveLength(1);
+    expect(world.ecs.requireComponent(grass, EnergyComponent).current).toBeCloseTo(17);
+    expect(sLedger.audit(computeWorldEnergy(world)).balanced).toBe(true);
+
     expect(() => stepFruitSystem(world, -1)).toThrow(InvalidParameterError);
     expect(() => stepFruitSystem(world, 1, ledger, 0)).toThrow(InvalidParameterError);
     world.free();

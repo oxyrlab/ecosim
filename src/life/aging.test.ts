@@ -80,6 +80,19 @@ describe('aging system', () => {
       3,
     );
 
+    // Dormant entity (e.g. ungerminated seed) does not age until awakened
+    const dormant = world.spawnSimpleBody({ position: { x: 7, y: 7 }, radius: 0.08 });
+    world.ecs.addComponent(
+      dormant,
+      LifecycleComponent,
+      makeLifecycle({ ageSeconds: 0, dormant: true }),
+    );
+    stepAgingSystem(world, 50);
+    expect(world.ecs.requireComponent(dormant, LifecycleComponent).ageSeconds).toBe(0);
+    world.ecs.requireComponent(dormant, LifecycleComponent).dormant = false;
+    stepAgingSystem(world, 5);
+    expect(world.ecs.requireComponent(dormant, LifecycleComponent).ageSeconds).toBeCloseTo(5);
+
     expect(() => stepAgingSystem(world, -1)).toThrow(InvalidParameterError);
     world.free();
   });

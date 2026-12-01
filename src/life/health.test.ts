@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { InvalidParameterError } from '@core/index';
 import { createMockPhysicsAdapter } from '@physics/mock-adapter';
 import { World } from '@world/index';
-import { HealthComponent } from './components';
+import { EnergyComponent, HealthComponent, LifecycleComponent } from './components';
 import { applyDamage, stepHealthSystem } from './health';
 
 describe('health system', () => {
@@ -64,6 +64,58 @@ describe('health system', () => {
     expect(h2.recentPainPulse).toBe(1);
     expect(h2.dead).toBe(true);
     expect(h2.deathCause).toBe('damage');
+
+    // Passive health regeneration heals nourished, non-senescent entities and pauses when starving or senescent
+    const e3 = world.spawnSimpleBody({ position: { x: 5, y: 5 }, radius: 0.3 });
+    const h3 = {
+      current: 10,
+      max: 40,
+      pendingDamage: 0,
+      recentPainPulse: 0,
+      dead: false,
+      deathCause: 'none' as const,
+      energyPerDamage: 1,
+      regenRatePerSecond: 2,
+    };
+    const e3Energy = {
+      current: 20,
+      max: 40,
+      massKg: 0.5,
+      basalRatePerKgPerSecond: 0,
+      brainUpkeepPerSecond: 0,
+      pendingActuatorCost: 0,
+      starvationDamagePerSecond: 0,
+      structuralEnergy: 2,
+    };
+    const e3Life = {
+      ageSeconds: 10,
+      maxAgeSeconds: 100,
+      maturityAgeSeconds: 20,
+      juvenileScale: 0.5,
+      adultScale: 1,
+      senescenceStartFraction: 0.8,
+      minSenescenceEfficiency: 0.4,
+      currentScale: 1,
+      efficiency: 1,
+      dormant: false,
+    };
+    world.ecs.addComponent(e3, HealthComponent, h3);
+    world.ecs.addComponent(e3, EnergyComponent, e3Energy);
+    world.ecs.addComponent(e3, LifecycleComponent, e3Life);
+
+    stepHealthSystem(world, 3);
+    expect(h3.current).toBeCloseTo(16);
+
+    // Starving (below 25% energy) pauses regen
+    e3Energy.current = 5;
+    stepHealthSystem(world, 3);
+    expect(h3.current).toBeCloseTo(16);
+
+    // Senescent (efficiency < 0.99) pauses regen
+    e3Energy.current = 30;
+    e3Life.efficiency = 0.7;
+    stepHealthSystem(world, 3);
+    expect(h3.current).toBeCloseTo(16);
 
     expect(() => applyDamage(health, -1)).toThrow(InvalidParameterError);
     expect(() => stepHealthSystem(world, -1)).toThrow(InvalidParameterError);

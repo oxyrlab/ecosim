@@ -2,9 +2,9 @@
 
 # Species Catalog
 
-| Id                            | Name          | Kingdom  | Tags                                     | Description                                                                         |
-| ----------------------------- | ------------- | -------- | ---------------------------------------- | ----------------------------------------------------------------------------------- |
-| [`grass`](grass.md)           | Meadow Grass  | `plant`  | `plant`, `grass`                         | Fast-growing self-pollinating ground cover providing steady energy for herbivores.  |
-| [`berry-bush`](berry-bush.md) | Berry Bush    | `plant`  | `plant`, `berry-bush`                    | Woody flowering shrub producing nutrient-rich berries dispersed by herbivores.      |
-| [`rabbit`](rabbit.md)         | Meadow Rabbit | `animal` | `animal`, `herbivore`, `prey`, `rabbit`  | Reference herbivore species foraging on plants and berries while fleeing predators. |
-| [`fox`](fox.md)               | Red Fox       | `animal` | `animal`, `carnivore`, `predator`, `fox` | Agile carnivore hunting prey by sight and scent while emitting predator scent.      |
+| Id                            | Name          | Kingdom  | Tags                                     | Description                                                                                   |
+| ----------------------------- | ------------- | -------- | ---------------------------------------- | --------------------------------------------------------------------------------------------- |
+| [`grass`](grass.md)           | Meadow Grass  | `plant`  | `plant`, `grass`                         | Hardy self-pollinating ground cover dispersing seeds and regenerating after moderate grazing. |
+| [`berry-bush`](berry-bush.md) | Berry Bush    | `plant`  | `plant`, `berry-bush`                    | Long-lived woody flowering shrub producing nutrient-rich berries dispersed by herbivores.     |
+| [`rabbit`](rabbit.md)         | Meadow Rabbit | `animal` | `animal`, `herbivore`, `prey`, `rabbit`  | Reference herbivore species foraging on plants and berries while fleeing predators.           |
+| [`fox`](fox.md)               | Red Fox       | `animal` | `animal`, `carnivore`, `predator`, `fox` | Agile carnivore hunting prey by sight and scent while emitting predator scent.                |

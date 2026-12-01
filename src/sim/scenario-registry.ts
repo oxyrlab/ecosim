@@ -2,6 +2,9 @@ import { InvalidParameterError } from '@core/index';
 import {
   createDefaultMeadowScenario,
   createEmptySandboxScenario,
+  createGrazingCollapseScenario,
+  createGrazingEquilibriumScenario,
+  createGrazingExpansionScenario,
   createRabbitBehaviorLabScenario,
   createRabbitForagingScenario,
   createRabbitReproductionScenario,
@@ -44,6 +47,8 @@ export interface EcologicalBenchmarkSpec {
   readonly maxMeanAngularSpeedDegPerSec: number;
   /** Expected mean locomotion speed range in `m/s`. */
   readonly expectedMeanSpeedRange?: readonly [min: number, max: number];
+  /** Optional expected final count range `[min, max]` of living established (non-seed) plants. */
+  readonly expectedFinalPlantsRange?: readonly [min: number, max: number];
 }
 
 /**
@@ -135,6 +140,64 @@ export const SCENARIO_PRESETS: readonly ScenarioPreset[] = Object.freeze([
     description:
       '4 rabbits in a 24x24m arena with interior stone walls, an L-corner, rocks, and grass patches to inspect resting, wandering, wall avoidance, and foraging.',
     create: createRabbitBehaviorLabScenario,
+  },
+  {
+    id: 'grazing-collapse-4',
+    label: 'Benchmark: Overgrazing Collapse (6 Rabbits, 5 Grass)',
+    category: 'benchmark',
+    description:
+      'Overgrazing regime: 6 rabbits in a 16x16m paddock with only 5 grass patches (demand > regrowth -> meadow collapse & starvation).',
+    create: createGrazingCollapseScenario,
+    benchmark: {
+      referenceSource:
+        'Myers & Poole (1963) / INRAE pasture paddocks: demand > regrowth collapses sward (<0.3 t DM/ha)',
+      timeScaleLabel: '10 sim s = 1 ecological day',
+      durationSeconds: 240,
+      targetSpeciesId: 'rabbit',
+      expectedMortalityRange: [0.5, 1.0],
+      minStarvationCauseFraction: 0.8,
+      expectedFinalPlantsRange: [0, 3],
+      maxMeanAngularSpeedDegPerSec: 180,
+      expectedMeanSpeedRange: [0.2, 3.8],
+    },
+  },
+  {
+    id: 'grazing-equilibrium-4',
+    label: 'Benchmark: Grazing Equilibrium (4 Rabbits, 18 Grass)',
+    category: 'benchmark',
+    description:
+      'Balanced grazing regime: 4 rabbits in a 22x22m pasture with 18 grass patches maintaining coexistence without runaway growth.',
+    create: createGrazingEquilibriumScenario,
+    benchmark: {
+      referenceSource:
+        'Short (1985) & Myers & Poole (1963): dynamic grazing equilibrium ("take half, leave half" ~45–55% regrowth harvest)',
+      timeScaleLabel: '10 sim s = 1 ecological day',
+      durationSeconds: 240,
+      targetSpeciesId: 'rabbit',
+      expectedMortalityRange: [0, 0.25],
+      expectedFinalPlantsRange: [10, 30],
+      maxMeanAngularSpeedDegPerSec: 180,
+      expectedMeanSpeedRange: [0.2, 3.8],
+    },
+  },
+  {
+    id: 'grazing-expansion-4',
+    label: 'Benchmark: Natural Plant Expansion (2 Rabbits, 10 Grass + 4 Bushes)',
+    category: 'benchmark',
+    description:
+      'Light grazing regime: 2 rabbits in a 30x30m fertile meadow allowing gradual, bounded plant expansion toward carrying capacity.',
+    create: createGrazingExpansionScenario,
+    benchmark: {
+      referenceSource:
+        'Myers & Poole (1963): low grazing pressure (<25% yield draw) permits gradual pasture & shrub expansion',
+      timeScaleLabel: '10 sim s = 1 ecological day',
+      durationSeconds: 300,
+      targetSpeciesId: 'rabbit',
+      expectedMortalityRange: [0, 0.5],
+      expectedFinalPlantsRange: [18, 45],
+      maxMeanAngularSpeedDegPerSec: 180,
+      expectedMeanSpeedRange: [0.2, 3.8],
+    },
   },
   {
     id: 'empty-sandbox',

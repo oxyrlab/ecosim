@@ -6,5 +6,5 @@
 - **Tags:** `animal`, `herbivore`, `prey`, `rabbit`
 - **Description:** Reference herbivore species foraging on plants and berries while fleeing predators.
 - **Spine:** `differential-drive`
-- **Brain Modules:** `hunger` (`hunger-drive`), `forage` (`seek-gradient`), `flee` (`rabbit-flee-predator`), `avoid` (`avoid-obstacle`), `rest` (`rest-idle`), `wander` (`random-wander`), `arbiter` (`behavior-arbiter`)
+- **Brain Modules:** `hunger` (`hunger-drive`), `forageFruit` (`seek-gradient`), `forage` (`seek-gradient`), `flee` (`rabbit-flee-predator`), `avoid` (`avoid-obstacle`), `rest` (`rest-idle`), `wander` (`random-wander`), `arbiter` (`behavior-arbiter`)
 - **Diet:** `plant`, `fruit` (assimilation `0.78`)

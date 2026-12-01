@@ -25,7 +25,10 @@ describe('scenario-registry', () => {
     expect(males).toHaveLength(2);
     expect(plants).toHaveLength(0);
 
-    expect(listBenchmarkPresets().length).toBeGreaterThanOrEqual(2);
+    expect(listBenchmarkPresets().length).toBeGreaterThanOrEqual(5);
+    expect(summaries.some((s) => s.id === 'grazing-collapse-4' && s.hasBenchmark)).toBe(true);
+    expect(summaries.some((s) => s.id === 'grazing-equilibrium-4' && s.hasBenchmark)).toBe(true);
+    expect(summaries.some((s) => s.id === 'grazing-expansion-4' && s.hasBenchmark)).toBe(true);
     expect(summaries.some((s) => s.id === 'rabbit-behavior-lab')).toBe(true);
     const labCfg = getScenarioPreset('rabbit-behavior-lab').create(42);
     expect((labCfg.initialObstacles ?? []).length).toBeGreaterThanOrEqual(4);

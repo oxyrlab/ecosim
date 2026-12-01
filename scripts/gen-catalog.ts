@@ -161,8 +161,10 @@ function generateSpeciesDoc(sp: SpeciesBlueprint): string {
       '|---|---|',
       `| Adult Radius | ${sp.plantSpec.adultRadius} m |`,
       `| Max Energy | ${sp.plantSpec.maxEnergy} EU |`,
+      `| Max Health | ${sp.plantSpec.maxHealth} HP (regen ${sp.plantSpec.healthRegenPerSecond} HP/s) |`,
       `| Photosynthesis Rate | ${sp.plantSpec.photosynthesisRatePerArea} EU/(m²·s) |`,
       `| Pollination Radius | ${sp.plantSpec.pollinationRadiusMeters} m |`,
+      `| Dispersal Mode | \`${sp.plantSpec.dispersalMode}\` |`,
       `| Fruit Energy (Flesh + Seed) | ${sp.plantSpec.fruitFleshEnergy} + ${sp.plantSpec.seedEnergy} EU |`,
       '',
     ].join('\n');

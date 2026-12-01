@@ -49,15 +49,21 @@ export const plantSpeciesSpecSchema = z.object({
   pollinationRadiusMeters: z.number().positive().default(4),
   pollinationProbabilityPerSecond: z.number().min(0).max(1).default(0.5),
   selfPollinationProbabilityPerSecond: z.number().min(0).max(1).default(0.05),
+  dispersalMode: z.enum(['fruit', 'seed']).default('fruit'),
   fruitFleshEnergy: z.number().positive().default(8),
   fruitRadius: z.number().positive().default(0.14),
   fruitLifespanSeconds: z.number().positive().default(20),
   fruitGerminationProbability: z.number().min(0).max(1).default(0.5),
+  fruitIntervalSeconds: z.number().nonnegative().default(0),
+  seedDispersalRadiusMeters: z.number().positive().default(1.8),
+  seedMaxDormancySeconds: z.number().positive().default(60),
   dispersalDelaySeconds: z.number().nonnegative().default(5),
   fruitScentRatePerSecond: z.number().nonnegative().default(1.5),
   plantScentRatePerSecond: z.number().nonnegative().default(0.4),
   scentField: z.string().min(1).default('scent.plant'),
   maxFruitsPerCycle: z.number().int().positive().default(2),
+  maxHealth: z.number().positive().default(20),
+  healthRegenPerSecond: z.number().nonnegative().default(0),
   plantColor: z.number().int().nonnegative().default(0x22c55e),
   flowerColor: z.number().int().nonnegative().default(0xf472b6),
   fruitColor: z.number().int().nonnegative().default(0xef4444),
@@ -99,9 +105,11 @@ export interface PlantData {
   organs: PlantOrgans;
   /** Whether a flowering plant has been pollinated and can produce fruit. */
   pollinated: boolean;
-  /** Number of fruits spawned during the current fruiting phase. */
+  /** Number of fruits or dispersed seeds spawned during the current fruiting phase. */
   fruitsInCurrentCycle: number;
-  /** Total fruits produced across the plant's lifetime. */
+  /** Cooldown remaining in seconds before the next fruit/seed can spawn during `fruiting`. */
+  fruitCooldownSeconds: number;
+  /** Total fruits or dispersed seeds produced across the plant's lifetime. */
   totalFruitsProduced: number;
   /** Current physical/visual radius in meters synced to the collider. */
   currentRadius: number;

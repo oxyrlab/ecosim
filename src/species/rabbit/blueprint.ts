@@ -118,6 +118,11 @@ export const RABBIT_BLUEPRINT: AnimalSpeciesBlueprint = defineSpecies({
     modules: [
       { instanceId: 'hunger', module: 'hunger-drive', params: { threshold: 0.25, gain: 1.3 } },
       {
+        instanceId: 'forageFruit',
+        module: 'seek-gradient',
+        params: { forwardSpeed: 0.68, biteProximityThreshold: 0.9, useScent: false },
+      },
+      {
         instanceId: 'forage',
         module: 'seek-gradient',
         params: { forwardSpeed: 0.65, biteProximityThreshold: 0.9 },
@@ -149,8 +154,8 @@ export const RABBIT_BLUEPRINT: AnimalSpeciesBlueprint = defineSpecies({
         instanceId: 'arbiter',
         module: 'behavior-arbiter',
         params: {
-          slots: ['flee', 'avoid', 'forage', 'rest', 'wander'],
-          weights: { flee: 1.8, avoid: 1.5, forage: 1.1, rest: 1.0, wander: 1.0 },
+          slots: ['flee', 'avoid', 'forageFruit', 'forage', 'rest', 'wander'],
+          weights: { flee: 1.8, avoid: 1.5, forageFruit: 1.3, forage: 1.1, rest: 1.0, wander: 1.0 },
         },
       },
     ],
@@ -161,10 +166,14 @@ export const RABBIT_BLUEPRINT: AnimalSpeciesBlueprint = defineSpecies({
     params: { forwardGain: 1, turnGain: 1, differentialTurnScale: 0 },
   },
   wiring: [
-    // Energy -> Hunger -> Forage drive
+    // Energy -> Hunger -> Forage drives
     { from: 'energy:deficit', to: 'hunger:deficit' },
+    { from: 'hunger:urge', to: 'forageFruit:drive' },
     { from: 'hunger:urge', to: 'forage:drive' },
-    // Plant vision & scent -> Forage
+    // Fruit vision -> Forage fruit (preferred when berries are visible)
+    { from: 'eyes:seen.fruit', to: 'forageFruit:seen' },
+    { from: 'eyes:dir.fruit', to: 'forageFruit:dir' },
+    // Plant vision & scent -> Forage foliage
     { from: 'eyes:seen.plant', to: 'forage:seen' },
     { from: 'eyes:dir.plant', to: 'forage:dir' },
     { from: 'nose:intensity.scent.plant', to: 'forage:scent.intensity' },
@@ -182,9 +191,11 @@ export const RABBIT_BLUEPRINT: AnimalSpeciesBlueprint = defineSpecies({
     // Behavior bundles -> Arbiter
     { bundle: 'behavior', from: 'flee', to: 'arbiter:flee' },
     { bundle: 'behavior', from: 'avoid', to: 'arbiter:avoid' },
+    { bundle: 'behavior', from: 'forageFruit', to: 'arbiter:forageFruit' },
     { bundle: 'behavior', from: 'forage', to: 'arbiter:forage' },
     { bundle: 'behavior', from: 'rest', to: 'arbiter:rest' },
     { bundle: 'behavior', from: 'wander', to: 'arbiter:wander' },
+    { from: 'forageFruit:bite', to: 'arbiter:bite.in' },
     { from: 'forage:bite', to: 'arbiter:bite.in' },
     // Arbiter -> Spine -> Actuators
     { from: 'arbiter:move.forward', to: 'spine:move.forward' },

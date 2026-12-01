@@ -93,4 +93,51 @@ describe('seek-gradient module', () => {
     bus.swap();
     expect(bus.reader.get(h.urgency)).toBe(0);
   });
+
+  it('supports visual-only mode (useScent: false) without declaring olfactory input ports', () => {
+    const params = seekGradientParamsSchema.parse({ useScent: false });
+    const ports =
+      typeof seekGradientModule.inputs === 'function'
+        ? seekGradientModule.inputs(params)
+        : seekGradientModule.inputs;
+    expect(ports['scent.intensity']).toBeUndefined();
+    expect(ports['scent.gradient']).toBeUndefined();
+
+    const bus = new SignalBus([
+      { name: 'drive', kind: 'analog', range: [0, 1], description: 'd' },
+      { name: 'seen', kind: 'analog', range: [0, 1], description: 's' },
+      { name: 'dir', kind: 'analog', range: [-1, 1], description: 'dir' },
+      { name: 'urgency', kind: 'analog', range: [0, 1], description: 'u' },
+      { name: 'turn', kind: 'analog', range: [-1, 1], description: 't' },
+      { name: 'forward', kind: 'analog', range: [-1, 1], description: 'f' },
+      { name: 'bite', kind: 'pulse', range: [0, 1], description: 'b' },
+    ]);
+    const h = {
+      drive: hAt(0, [0, 1]),
+      seen: hAt(1, [0, 1]),
+      dir: hAt(2, [-1, 1]),
+      urgency: hAt(3, [0, 1]),
+      turn: hAt(4, [-1, 1]),
+      forward: hAt(5, [-1, 1]),
+      bite: hAt(6, [0, 1], 'pulse'),
+    };
+    const inst = seekGradientModule.create(
+      params,
+      {
+        inputs: { drive: h.drive, seen: h.seen, dir: h.dir },
+        outputs: { urgency: h.urgency, turn: h.turn, forward: h.forward, bite: h.bite },
+        publish: {},
+        subscribe: {},
+      },
+      createSeededRng(2),
+    );
+    bus.writer.set(h.drive, 0.9);
+    bus.writer.set(h.seen, 0.95);
+    bus.writer.set(h.dir, 0.1);
+    bus.swap();
+    inst.tick(bus.reader, bus.writer, 0.1);
+    bus.swap();
+    expect(bus.reader.get(h.urgency)).toBeGreaterThan(0.5);
+    expect(bus.reader.get(h.bite)).toBe(1);
+  });
 });

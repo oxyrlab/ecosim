@@ -70,8 +70,16 @@ const LEARNING_RABBIT_BLUEPRINT: AnimalSpeciesBlueprint = defineSpecies({
         instanceId: 'arbiter',
         module: 'behavior-arbiter',
         params: {
-          slots: ['flee', 'threat', 'avoid', 'forage', 'rest', 'wander'],
-          weights: { flee: 1.8, threat: 1.7, avoid: 1.5, forage: 1.1, rest: 1.0, wander: 1.0 },
+          slots: ['flee', 'threat', 'avoid', 'forageFruit', 'forage', 'rest', 'wander'],
+          weights: {
+            flee: 1.8,
+            threat: 1.7,
+            avoid: 1.5,
+            forageFruit: 1.3,
+            forage: 1.1,
+            rest: 1.0,
+            wander: 1.0,
+          },
         },
       },
     ],

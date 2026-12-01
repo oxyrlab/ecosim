@@ -33,7 +33,7 @@ describe('stats', () => {
 
     const snap = collectSimulationStats(world, ledger, 2, 1);
     expect(snap.animalCount).toBe(9); // 7 rabbits + 2 foxes
-    expect(snap.plantCount).toBe(24); // 18 grass + 6 berry bushes
+    expect(snap.plantCount).toBe(32); // 24 grass + 8 berry bushes
     expect(snap.speciesCounts['rabbit']).toBe(7);
     expect(snap.speciesCounts['fox']).toBe(2);
     expect(snap.energyBalanced).toBe(true);

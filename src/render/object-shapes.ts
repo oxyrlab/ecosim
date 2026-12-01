@@ -162,6 +162,90 @@ function buildCorpseSpriteSpec(): BakedSpriteSpec {
   };
 }
 
+function buildPlantLitterSpriteSpec(): BakedSpriteSpec {
+  const primitives: VectorPrimitive[] = [
+    // Subtle dark humus soil enrichment ring underneath
+    { shape: 'ellipse', x: 0.04, y: 0.06, rx: 0.94, ry: 0.78, fill: 0x1c1917, alpha: 0.36 },
+    // Soft decomposing mulch bed
+    {
+      shape: 'ellipse',
+      x: 0,
+      y: 0,
+      rx: 0.78,
+      ry: 0.62,
+      angle: 0.15,
+      fill: 0x44403c,
+      stroke: 0x292524,
+      strokeWidth: 0.06,
+      alpha: 0.85,
+    },
+    // Scattered withered golden-brown leaves & organic twigs (no animal bones)
+    {
+      shape: 'ellipse',
+      x: -0.32,
+      y: -0.18,
+      rx: 0.34,
+      ry: 0.14,
+      angle: -0.55,
+      fill: 0x854d0e,
+      stroke: 0x422006,
+      strokeWidth: 0.045,
+    },
+    {
+      shape: 'ellipse',
+      x: 0.28,
+      y: -0.14,
+      rx: 0.3,
+      ry: 0.13,
+      angle: 0.45,
+      fill: 0xa16207,
+      stroke: 0x422006,
+      strokeWidth: 0.045,
+    },
+    {
+      shape: 'ellipse',
+      x: 0.14,
+      y: 0.26,
+      rx: 0.32,
+      ry: 0.12,
+      angle: -0.25,
+      fill: 0x713f12,
+      stroke: 0x422006,
+      strokeWidth: 0.045,
+    },
+    {
+      shape: 'ellipse',
+      x: -0.18,
+      y: 0.22,
+      rx: 0.28,
+      ry: 0.11,
+      angle: 0.75,
+      fill: 0x92400e,
+      stroke: 0x451a03,
+      strokeWidth: 0.04,
+    },
+    // Tiny dry twig crossing the mulch
+    {
+      shape: 'ellipse',
+      x: 0.02,
+      y: 0.02,
+      rx: 0.46,
+      ry: 0.055,
+      angle: 0.3,
+      fill: 0x57534e,
+      stroke: 0x292524,
+      strokeWidth: 0.035,
+    },
+  ];
+
+  return {
+    key: 'object-plant-litter',
+    halfExtent: 1.15,
+    referenceRadius: 1,
+    primitives,
+  };
+}
+
 function buildRockSpriteSpec(): BakedSpriteSpec {
   const primitives: VectorPrimitive[] = [
     // Soft contact shadow
@@ -223,8 +307,8 @@ const objectSpecCache = new Map<number, BakedSpriteSpec>();
 
 /**
  * Resolves and caches top-down {@link BakedSpriteSpec}s for biological and physical world objects:
- * dropped `fruit` (`RENDER_KIND.FRUIT`), decomposing `corpse` (`RENDER_KIND.CORPSE`), and
- * stone/generic body obstacles (`RENDER_KIND.BODY`).
+ * dropped `fruit` (`RENDER_KIND.FRUIT`), decomposing animal `corpse` (`RENDER_KIND.CORPSE`),
+ * organic `plant-litter` (`RENDER_KIND.PLANT_LITTER`), and stone/generic obstacles (`RENDER_KIND.BODY`).
  */
 export function getObjectSpriteSpecForKind(kind: number): BakedSpriteSpec | null {
   const cached = objectSpecCache.get(kind);
@@ -235,6 +319,8 @@ export function getObjectSpriteSpecForKind(kind: number): BakedSpriteSpec | null
     spec = buildFruitSpriteSpec();
   } else if (kind === RENDER_KIND.CORPSE) {
     spec = buildCorpseSpriteSpec();
+  } else if (kind === RENDER_KIND.PLANT_LITTER) {
+    spec = buildPlantLitterSpriteSpec();
   } else if (kind === RENDER_KIND.BODY) {
     spec = buildRockSpriteSpec();
   }

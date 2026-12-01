@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { port, type PortHandle } from '@bus/ports';
+import { port, type PortDef, type PortHandle, type PortMap } from '@bus/ports';
 import { clamp } from '@core/index';
 import { defineBrainModule } from '../module-def';
 
@@ -13,6 +13,7 @@ export const seekGradientParamsSchema = z.object({
   biteProximityThreshold: z.number().finite().min(0).max(1).default(0.8),
   minDriveToBite: z.number().finite().min(0).max(1).default(0.1),
   urgencyFloor: z.number().finite().min(0).max(1).default(0.25),
+  useScent: z.boolean().default(true),
 });
 
 /** Validated parameters for {@link seekGradientModule}. */
@@ -29,32 +30,37 @@ export const seekGradientModule = defineBrainModule({
   description:
     'Steers toward a visual target or stereo olfactory gradient, outputting a behavior bundle and close-range bite pulse.',
   params: seekGradientParamsSchema,
-  inputs: {
-    drive: port.analog({
-      range: [0, 1],
-      unit: 'normalized',
-      description: 'Motivational drive scaling output urgency (e.g. from hunger-drive).',
-    }),
-    seen: port.analog({
-      range: [0, 1],
-      unit: 'normalized',
-      description: 'Visual target proximity [0, 1] from vision-sensor.',
-    }),
-    dir: port.analog({
-      range: [-1, 1],
-      unit: 'normalized',
-      description: 'Visual target bearing [-1, 1] from vision-sensor.',
-    }),
-    'scent.intensity': port.analog({
-      range: [0, 1],
-      unit: 'normalized',
-      description: 'Mean olfactory intensity [0, 1] from olfactory-sensor.',
-    }),
-    'scent.gradient': port.analog({
-      range: [-1, 1],
-      unit: 'normalized',
-      description: 'Right-minus-left olfactory gradient [-1, 1] from olfactory-sensor.',
-    }),
+  inputs(params): PortMap {
+    const out: Record<string, PortDef> = {
+      drive: port.analog({
+        range: [0, 1],
+        unit: 'normalized',
+        description: 'Motivational drive scaling output urgency (e.g. from hunger-drive).',
+      }),
+      seen: port.analog({
+        range: [0, 1],
+        unit: 'normalized',
+        description: 'Visual target proximity [0, 1] from vision-sensor.',
+      }),
+      dir: port.analog({
+        range: [-1, 1],
+        unit: 'normalized',
+        description: 'Visual target bearing [-1, 1] from vision-sensor.',
+      }),
+    };
+    if (params.useScent) {
+      out['scent.intensity'] = port.analog({
+        range: [0, 1],
+        unit: 'normalized',
+        description: 'Mean olfactory intensity [0, 1] from olfactory-sensor.',
+      });
+      out['scent.gradient'] = port.analog({
+        range: [-1, 1],
+        unit: 'normalized',
+        description: 'Right-minus-left olfactory gradient [-1, 1] from olfactory-sensor.',
+      });
+    }
+    return out;
   },
   outputs: {
     ...port.bundle('behavior'),
@@ -65,6 +71,11 @@ export const seekGradientModule = defineBrainModule({
     }),
   } as Readonly<Record<string, ReturnType<typeof port.analog>>>,
   create(params, { inputs, outputs }) {
+    const driveH = inputs['drive'] as PortHandle;
+    const seenH = inputs['seen'] as PortHandle;
+    const dirH = inputs['dir'] as PortHandle;
+    const scentIntensityH = params.useScent ? (inputs['scent.intensity'] as PortHandle) : undefined;
+    const scentGradientH = params.useScent ? (inputs['scent.gradient'] as PortHandle) : undefined;
     const urgencyH = outputs['urgency'] as PortHandle;
     const turnH = outputs['turn'] as PortHandle;
     const forwardH = outputs['forward'] as PortHandle;
@@ -72,11 +83,11 @@ export const seekGradientModule = defineBrainModule({
 
     return {
       tick(input, output) {
-        const drive = input.get(inputs.drive);
-        const seen = input.get(inputs.seen);
-        const dir = input.get(inputs.dir);
-        const scentIntensity = input.get(inputs['scent.intensity']);
-        const scentGradient = input.get(inputs['scent.gradient']);
+        const drive = input.get(driveH);
+        const seen = input.get(seenH);
+        const dir = input.get(dirH);
+        const scentIntensity = scentIntensityH !== undefined ? input.get(scentIntensityH) : 0;
+        const scentGradient = scentGradientH !== undefined ? input.get(scentGradientH) : 0;
 
         let turn = 0;
         let forward = 0;

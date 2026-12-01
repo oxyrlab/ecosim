@@ -27,6 +27,9 @@ describe('scenario', () => {
     expect(getBuiltinScenario('meadow', 42)).toEqual(a);
     expect(getBuiltinScenario('sandbox', 7)).toEqual(empty);
     expect(getBuiltinScenario('rabbit-reproduction-5', 42).name).toBe('rabbit-reproduction-5');
+    expect(getBuiltinScenario('grazing-collapse-4', 42).name).toBe('grazing-collapse-4');
+    expect(getBuiltinScenario('grazing-equilibrium-4', 42).name).toBe('grazing-equilibrium-4');
+    expect(getBuiltinScenario('grazing-expansion-4', 42).name).toBe('grazing-expansion-4');
     const lab = getBuiltinScenario('rabbit-behavior-lab', 42);
     expect(lab.name).toBe('rabbit-behavior-lab');
     expect((lab.initialObstacles ?? []).length).toBeGreaterThan(0);

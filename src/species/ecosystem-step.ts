@@ -79,7 +79,7 @@ export function stepEcosystemTick(
   stepPhotosynthesisSystem(world, dt, ledger);
   stepAgingSystem(world, dt);
   stepMetabolismSystem(world, dt, ledger);
-  stepPlantLifecycleSystem(world, dt);
+  stepPlantLifecycleSystem(world, dt, ledger);
   stepPollinationSystem(world, dt);
   const fruits = stepFruitSystem(world, dt, ledger);
   stepSeedDispersalSystem(world, dt);

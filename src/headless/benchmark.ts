@@ -2,6 +2,7 @@ import { SIMULATION_DEFAULTS } from '@config/index';
 import type { EntityId } from '@core/index';
 import { computeWorldEnergy, type DeathCause } from '@life/index';
 import { createRapierPhysicsAdapter, type PhysicsAdapter } from '@physics/index';
+import { PlantComponent } from '@plants/index';
 import { Simulation, type EcologicalBenchmarkSpec, type ScenarioPreset } from '@sim/index';
 import { CreatureBrainComponent } from '@species/index';
 import { PhysicsBodyComponent } from '@world/index';
@@ -39,6 +40,8 @@ export interface ScenarioBenchmarkResult {
   readonly wallTimeMs: number;
   readonly initialCount: number;
   readonly finalAliveCount: number;
+  readonly initialPlantCount: number;
+  readonly finalPlantCount: number;
   readonly mortalityFraction: number;
   readonly deaths: readonly TrackedDeathEvent[];
   readonly deathCauses: Readonly<Record<string, number>>;
@@ -69,12 +72,24 @@ function percentile(sorted: readonly number[], p: number): number | null {
   return vLo + (vHi - vLo) * frac;
 }
 
+function countEstablishedPlants(sim: Simulation): number {
+  let count = 0;
+  for (const entity of sim.world.ecs.query(PlantComponent)) {
+    const plant = sim.world.ecs.requireComponent(entity, PlantComponent);
+    if (plant.carriedBy === null && plant.stage !== 'seed') {
+      count += 1;
+    }
+  }
+  return count;
+}
+
 function evaluateBenchmarkChecks(
   spec: EcologicalBenchmarkSpec,
   metrics: {
     readonly mortalityFraction: number;
     readonly starvationCauseFraction: number;
     readonly deathCount: number;
+    readonly finalPlantCount: number;
     readonly lt50Seconds: number | null;
     readonly deathSpreadSeconds: number;
     readonly meanSpeedMetersPerSec: number;
@@ -151,6 +166,17 @@ function evaluateBenchmarkChecks(
     });
   }
 
+  if (spec.expectedFinalPlantsRange !== undefined) {
+    const [minP, maxP] = spec.expectedFinalPlantsRange;
+    checks.push({
+      metric: 'Final established plants',
+      actual: `${metrics.finalPlantCount}`,
+      target: `${minP}–${maxP}`,
+      deviationPercent: null,
+      passed: metrics.finalPlantCount >= minP && metrics.finalPlantCount <= maxP,
+    });
+  }
+
   checks.push({
     metric: 'EnergyLedger conservation',
     actual: `Δ=${metrics.energyDiscrepancy.toFixed(5)} EU`,
@@ -204,6 +230,7 @@ export async function runScenarioBenchmark(
     }
   }
   const initialCount = trackedIds.size;
+  const initialPlantCount = countEstablishedPlants(sim);
 
   const dt = 1 / SIMULATION_DEFAULTS.physicsRateHz;
   const totalTicks = Math.ceil(spec.durationSeconds * SIMULATION_DEFAULTS.physicsRateHz);
@@ -278,6 +305,7 @@ export async function runScenarioBenchmark(
     const meanSpeedMetersPerSec = kinematicSamples > 0 ? speedSum / kinematicSamples : 0;
     const meanAngularSpeedDegPerSec = kinematicSamples > 0 ? omegaDegSum / kinematicSamples : 0;
 
+    const finalPlantCount = countEstablishedPlants(sim);
     const audit = sim.ledger.audit(computeWorldEnergy(sim.world), 0.05);
     const lt10Seconds = percentile(deathTimes, 0.1);
     const lt50Seconds = percentile(deathTimes, 0.5);
@@ -287,6 +315,7 @@ export async function runScenarioBenchmark(
       mortalityFraction,
       starvationCauseFraction,
       deathCount: deaths.length,
+      finalPlantCount,
       lt50Seconds,
       deathSpreadSeconds,
       meanSpeedMetersPerSec,
@@ -305,6 +334,8 @@ export async function runScenarioBenchmark(
       wallTimeMs,
       initialCount,
       finalAliveCount,
+      initialPlantCount,
+      finalPlantCount,
       mortalityFraction,
       deaths,
       deathCauses,
@@ -338,7 +369,7 @@ export function formatBenchmarkReport(results: readonly ScenarioBenchmarkResult[
     );
     lines.push(`Reference: ${res.referenceSource} | Scale: ${res.timeScaleLabel}`);
     lines.push(
-      `Population: ${res.initialCount} -> ${res.finalAliveCount} alive | Deaths: ${res.deaths.length} (${JSON.stringify(res.deathCauses)})`,
+      `Population: ${res.initialCount} -> ${res.finalAliveCount} alive | Plants: ${res.initialPlantCount} -> ${res.finalPlantCount} | Deaths: ${res.deaths.length} (${JSON.stringify(res.deathCauses)})`,
     );
     if (res.deaths.length > 0) {
       lines.push(

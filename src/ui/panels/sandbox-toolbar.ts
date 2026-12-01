@@ -14,6 +14,7 @@ export interface SandboxToolbarCallbacks {
   readonly onBrushRadiusChange: (radius: number) => void;
   readonly onBrushValueChange: (value: number) => void;
   readonly onSelectScenario: (scenarioId: string) => void;
+  readonly onOpenLauncher: () => void;
   readonly onResetScenario: () => void;
   readonly onSeedChange: (seed: number) => void;
   readonly onRandomizeSeed: () => void;
@@ -148,6 +149,13 @@ export function createSandboxToolbar(
   scenarioGroup.setAttribute('role', 'group');
   scenarioGroup.setAttribute('aria-label', 'Scenario presets and save/load');
 
+  const launcherBtn = document.createElement('button');
+  launcherBtn.type = 'button';
+  launcherBtn.className = 'ecosim-btn';
+  launcherBtn.textContent = '← Scenarios';
+  launcherBtn.title = 'Return to the Scenario Launcher screen';
+  launcherBtn.addEventListener('click', callbacks.onOpenLauncher);
+
   const scenarioSelect = document.createElement('select');
   scenarioSelect.className = 'ecosim-select';
   scenarioSelect.setAttribute('aria-label', 'Scenario preset');
@@ -215,7 +223,15 @@ export function createSandboxToolbar(
   loadBtn.textContent = 'Load JSON';
   loadBtn.addEventListener('click', () => fileInput.click());
 
-  scenarioGroup.append(scenarioSelect, seedInput, randomSeedBtn, resetBtn, saveBtn, loadBtn);
+  scenarioGroup.append(
+    launcherBtn,
+    scenarioSelect,
+    seedInput,
+    randomSeedBtn,
+    resetBtn,
+    saveBtn,
+    loadBtn,
+  );
 
   bar.append(
     toolGroup,

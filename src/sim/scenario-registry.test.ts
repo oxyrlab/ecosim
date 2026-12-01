@@ -35,4 +35,22 @@ describe('scenario-registry', () => {
     expect((labCfg.initialObstacles ?? []).length).toBeGreaterThanOrEqual(4);
     expect(() => getScenarioPreset('unknown-preset')).toThrow(InvalidParameterError);
   });
+
+  it('derives launcher card metadata (arena size, reproduction flag, entity summary) automatically', () => {
+    const summaries = listScenarioPresets();
+    const meadow = summaries.find((s) => s.id === 'default-meadow');
+    const lab = summaries.find((s) => s.id === 'rabbit-behavior-lab');
+    const sandbox = summaries.find((s) => s.id === 'empty-sandbox');
+
+    expect(meadow?.arenaMeters).toEqual([40, 40]);
+    expect(meadow?.enableReproduction).toBe(true);
+    expect(meadow?.entitySummary).toContain('7 rabbit');
+    expect(meadow?.entitySummary).toContain('8 berry bush');
+
+    expect(lab?.arenaMeters).toEqual([24, 24]);
+    expect(lab?.entitySummary.some((item) => item.includes('obstacles'))).toBe(true);
+
+    expect(sandbox?.arenaMeters).toEqual([40, 40]);
+    expect(sandbox?.entitySummary).toEqual(['Empty fertile arena']);
+  });
 });

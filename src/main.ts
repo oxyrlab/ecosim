@@ -34,6 +34,10 @@ async function bootstrap(): Promise<void> {
   });
   const worker = Comlink.wrap<SimWorkerApi>(rawWorker);
   const state = createInitialSandboxState();
+  // Start paused on the Scenario Launcher until the user chooses a scenario or Blank Sandbox.
+  state.paused = true;
+  let hasActiveSession = false;
+  let pausedBeforeLauncher = false;
 
   const scenarios = listScenarioPresets();
   const initialPreset = getScenarioPreset(state.selectedScenarioId);
@@ -91,11 +95,16 @@ async function bootstrap(): Promise<void> {
     }
   };
 
-  const loadPresetById = (scenarioId: string, seed = state.seed): void => {
+  const loadPresetById = (scenarioId: string, seed = state.seed, fromLauncher = false): void => {
     const preset = getScenarioPreset(scenarioId);
     state.selectedScenarioId = preset.id;
     state.seed = seed;
     state.selectedEntityId = null;
+    if (fromLauncher) {
+      hasActiveSession = true;
+      state.paused = false;
+      hud.hideLauncher();
+    }
     renderer?.setSelectedEntityId(null);
     hud.syncState(state);
     const scenario = preset.create(seed);
@@ -153,6 +162,21 @@ async function bootstrap(): Promise<void> {
     onSelectScenario(scenarioId) {
       loadPresetById(scenarioId, state.seed);
     },
+    onLaunchScenario(scenarioId, seed) {
+      loadPresetById(scenarioId, seed, true);
+    },
+    onOpenLauncher() {
+      pausedBeforeLauncher = state.paused;
+      state.paused = true;
+      hud.syncState(state);
+      hud.showLauncher(state.seed, state.selectedScenarioId, hasActiveSession);
+    },
+    onResumeActive() {
+      if (!hasActiveSession) return;
+      state.paused = pausedBeforeLauncher;
+      hud.hideLauncher();
+      hud.syncState(state);
+    },
     onResetScenario() {
       loadPresetById(state.selectedScenarioId, state.seed);
     },
@@ -177,6 +201,11 @@ async function bootstrap(): Promise<void> {
         const scenario = parseScenarioJson(jsonText);
         state.seed = scenario.world.seed;
         state.selectedEntityId = null;
+        if (hud.isLauncherVisible()) {
+          hasActiveSession = true;
+          state.paused = false;
+          hud.hideLauncher();
+        }
         renderer?.setSelectedEntityId(null);
         hud.syncState(state);
         void worker.loadScenario(scenario).then(async (snap) => {
@@ -194,6 +223,7 @@ async function bootstrap(): Promise<void> {
   });
 
   hud.syncState(state);
+  hud.showLauncher(state.seed, null, false);
 
   renderer = await EcoSimRenderer.create({
     container: hud.canvasHost,

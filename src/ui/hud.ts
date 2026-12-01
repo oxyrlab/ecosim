@@ -14,15 +14,22 @@ import {
   type SandboxToolbarCallbacks,
   type SandboxToolbarHandle,
 } from './panels/sandbox-toolbar';
+import {
+  createScenarioLauncher,
+  type ScenarioLauncherCallbacks,
+  type ScenarioLauncherHandle,
+} from './panels/scenario-launcher';
 import type { SandboxState } from './sandbox-state';
 
 /**
  * Combined callbacks for {@link EcoSimHud}.
  */
-export interface EcoSimHudCallbacks extends PlaybackBarCallbacks, SandboxToolbarCallbacks {}
+export interface EcoSimHudCallbacks
+  extends PlaybackBarCallbacks, SandboxToolbarCallbacks, ScenarioLauncherCallbacks {}
 
 /**
- * Composed Observation & Sandbox HUD mounted over the PixiJS viewport container.
+ * Composed Observation & Sandbox HUD mounted over the PixiJS viewport container,
+ * including the full-viewport Scenario Launcher screen.
  */
 export class EcoSimHud {
   /** Dedicated child container where {@link EcoSimRenderer} mounts its canvas. */
@@ -32,10 +39,11 @@ export class EcoSimHud {
   private readonly playback: PlaybackBarHandle;
   private readonly toolbar: SandboxToolbarHandle;
   private readonly inspector: InspectorPanelHandle;
+  private readonly launcher: ScenarioLauncherHandle;
   private readonly statusRegion: HTMLParagraphElement;
 
   /**
-   * Mounts the EcoSim HUD shell inside `rootContainer`.
+   * Mounts the EcoSim HUD shell and Scenario Launcher inside `rootContainer`.
    */
   public constructor(
     rootContainer: HTMLElement,
@@ -58,14 +66,36 @@ export class EcoSimHud {
     topBar.append(this.playback.element, this.toolbar.element);
 
     this.inspector = createInspectorPanel();
+    this.launcher = createScenarioLauncher(scenarios, callbacks);
 
     this.statusRegion = document.createElement('p');
     this.statusRegion.className = 'ecosim-panel ecosim-status-region';
     this.statusRegion.setAttribute('role', 'status');
     this.statusRegion.style.display = 'none';
 
-    this.shell.append(this.canvasHost, topBar, this.inspector.element, this.statusRegion);
+    this.shell.append(
+      this.canvasHost,
+      topBar,
+      this.inspector.element,
+      this.statusRegion,
+      this.launcher.element,
+    );
     rootContainer.replaceChildren(this.shell);
+  }
+
+  /** Shows the Scenario Launcher screen over the simulation viewport. */
+  public showLauncher(seed: number, activeScenarioId: string | null, canResume: boolean): void {
+    this.launcher.show(seed, activeScenarioId, canResume);
+  }
+
+  /** Hides the Scenario Launcher screen to reveal the live simulation viewport. */
+  public hideLauncher(): void {
+    this.launcher.hide();
+  }
+
+  /** Returns `true` when the Scenario Launcher overlay is currently displayed. */
+  public isLauncherVisible(): boolean {
+    return this.launcher.isVisible();
   }
 
   /** Synchronizes playback and Sandbox toolbar states. */
@@ -103,6 +133,7 @@ export class EcoSimHud {
   public destroy(): void {
     this.playback.destroy();
     this.toolbar.destroy();
+    this.launcher.destroy();
     this.shell.remove();
   }
 }

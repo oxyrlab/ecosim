@@ -6,6 +6,14 @@ export {
   type InspectorSection,
 } from './inspector-format';
 export {
+  countScenariosByCategory,
+  filterScenarioPresets,
+  formatScenarioCardTitle,
+  type LauncherCategoryCounts,
+  type LauncherCategoryFilter,
+  type LauncherFilterState,
+} from './launcher-filter';
+export {
   SPEED_PRESETS,
   buildCanvasActionCommand,
   createInitialSandboxState,

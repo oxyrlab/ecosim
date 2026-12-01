@@ -67,7 +67,7 @@ export interface ScenarioPreset {
 }
 
 /**
- * Lightweight UI-safe descriptor of a {@link ScenarioPreset} for dropdown rendering.
+ * Lightweight UI-safe descriptor of a {@link ScenarioPreset} for launcher cards and dropdowns.
  */
 export interface ScenarioPresetSummary {
   readonly id: string;
@@ -75,6 +75,12 @@ export interface ScenarioPresetSummary {
   readonly category: ScenarioCategory;
   readonly description: string;
   readonly hasBenchmark: boolean;
+  /** Arena width and height in SI meters. */
+  readonly arenaMeters: readonly [width: number, height: number];
+  /** Whether animal reproduction is enabled by default in this preset. */
+  readonly enableReproduction: boolean;
+  /** Compact summary tags derived from initial spawns and obstacles (e.g. `'7 rabbits'`, `'24 grass'`). */
+  readonly entitySummary: readonly string[];
 }
 
 /**
@@ -223,17 +229,40 @@ export const SCENARIO_PRESETS: readonly ScenarioPreset[] = Object.freeze([
 
 const presetById = new Map<string, ScenarioPreset>(SCENARIO_PRESETS.map((p) => [p.id, p]));
 
+function summarizeScenarioPreset(preset: ScenarioPreset): ScenarioPresetSummary {
+  const sample = preset.create(42);
+  const counts = new Map<string, number>();
+  for (const spawn of sample.initialSpawns) {
+    counts.set(spawn.speciesId, (counts.get(spawn.speciesId) ?? 0) + 1);
+  }
+  const entitySummary: string[] = [];
+  for (const [speciesId, count] of counts.entries()) {
+    entitySummary.push(`${count} ${speciesId.replace(/-/g, ' ')}`);
+  }
+  const obstacleCount = sample.initialObstacles?.length ?? 0;
+  if (obstacleCount > 0) {
+    entitySummary.push(`${obstacleCount} obstacles`);
+  }
+  if (entitySummary.length === 0) {
+    entitySummary.push('Empty fertile arena');
+  }
+  return {
+    id: preset.id,
+    label: preset.label,
+    category: preset.category,
+    description: preset.description,
+    hasBenchmark: preset.benchmark !== undefined,
+    arenaMeters: [sample.world.widthMeters, sample.world.heightMeters],
+    enableReproduction: sample.enableReproduction,
+    entitySummary,
+  };
+}
+
 /**
- * Lists all built-in scenario presets as lightweight dropdown descriptors.
+ * Lists all built-in scenario presets as lightweight descriptors with auto-derived metadata.
  */
 export function listScenarioPresets(): readonly ScenarioPresetSummary[] {
-  return SCENARIO_PRESETS.map((p) => ({
-    id: p.id,
-    label: p.label,
-    category: p.category,
-    description: p.description,
-    hasBenchmark: p.benchmark !== undefined,
-  }));
+  return SCENARIO_PRESETS.map(summarizeScenarioPreset);
 }
 
 /**

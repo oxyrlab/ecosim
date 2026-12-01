@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ReproductiveOrganComponent } from '@body/organs';
 import { InvalidParameterError } from '@core/index';
 import {
   computeWorldEnergy,
@@ -254,6 +255,56 @@ describe('reproduction system (asexual & sexual)', () => {
     });
 
     expect(stepReproductionSystem(world, 0.1)).toEqual([]);
+
+    // Asymmetric sex cooldown (`maleCooldownSeconds`) keeps female in longer gestation while male recovers quickly
+    const fem = spawnSpeciesEntity(
+      world,
+      RABBIT_BLUEPRINT,
+      { x: 6, y: 24 },
+      { reproductiveOrgan: 'reproductive-female', initialEnergy: 90 },
+    );
+    const mal = spawnSpeciesEntity(
+      world,
+      RABBIT_BLUEPRINT,
+      { x: 6.4, y: 24 },
+      { reproductiveOrgan: 'reproductive-male', initialEnergy: 90 },
+    );
+    const asymSpec = reproductionSpecSchema.parse({
+      mode: 'sexual',
+      minEnergyToReproduce: 40,
+      offspringEnergy: 20,
+      overheadCost: 4,
+      cooldownSeconds: 180,
+      maleCooldownSeconds: 20,
+      mateRadiusMeters: 2,
+    });
+    for (const pid of [fem, mal]) {
+      world.ecs.addComponent(pid, ReproductionComponent, {
+        speciesId: 'rabbit',
+        blueprint: RABBIT_BLUEPRINT,
+        spec: asymSpec,
+        mutation: { rate: 0, mutable: [] },
+        cooldownRemainingSeconds: 0,
+        generation: 0,
+        offspringCount: 0,
+      });
+    }
+    const asymBirths = stepReproductionSystem(world, 0.1);
+    expect(asymBirths).toHaveLength(1);
+    expect(world.ecs.requireComponent(fem, ReproductionComponent).cooldownRemainingSeconds).toBe(
+      180,
+    );
+    expect(world.ecs.requireComponent(mal, ReproductionComponent).cooldownRemainingSeconds).toBe(
+      20,
+    );
+    expect(world.ecs.requireComponent(fem, ReproductiveOrganComponent).receptive).toBe(false);
+    expect(world.ecs.requireComponent(mal, ReproductiveOrganComponent).receptive).toBe(false);
+
+    // After 21s, male is receptive again while female remains in gestation cooldown
+    stepReproductionSystem(world, 21);
+    expect(world.ecs.requireComponent(mal, ReproductiveOrganComponent).receptive).toBe(true);
+    expect(world.ecs.requireComponent(fem, ReproductiveOrganComponent).receptive).toBe(false);
+
     world.free();
   });
 });

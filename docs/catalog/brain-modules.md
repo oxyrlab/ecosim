@@ -8,6 +8,7 @@
 | ---------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `hunger-drive`         | utility  | Converts normalized energy deficit into a nonlinear foraging urge and broadcasts hormone.satiety.                          |
 | `seek-gradient`        | rule     | Steers toward a visual target or stereo olfactory gradient, outputting a behavior bundle and close-range bite pulse.       |
+| `seek-mate`            | rule     | Steers a ready, receptive animal toward a nearby complementary conspecific mate while yielding to danger.                  |
 | `random-wander`        | rule     | Generates deterministic naturalistic move-pause-turn exploration steering using the entity seeded RNG.                     |
 | `avoid-obstacle`       | rule     | Steers away from walls, boundaries, and static obstacles using left/front/right proximities with corner-escape hysteresis. |
 | `rest-idle`            | rule     | Alternates between active windows and calm stationary resting bouts when satiated and unthreatened.                        |

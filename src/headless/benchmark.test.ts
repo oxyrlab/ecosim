@@ -48,5 +48,13 @@ describe('ecological scenario benchmarks (real Rapier 2D WASM)', () => {
     expect(exp.initialCount).toBe(2);
     expect(exp.finalPlantCount).toBeGreaterThan(exp.initialPlantCount);
     expect(exp.passed).toBe(true);
+
+    const repro = await runScenarioBenchmark(getScenarioPreset('rabbit-reproduction-5'), {
+      seed: 42,
+    });
+    expect(repro.initialCount).toBe(5);
+    expect(repro.finalTotalCount).toBeGreaterThanOrEqual(7);
+    expect(repro.energyBalanced).toBe(true);
+    expect(repro.passed).toBe(true);
   }, 60_000);
 });

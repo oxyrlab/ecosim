@@ -49,6 +49,8 @@ export interface EcologicalBenchmarkSpec {
   readonly expectedMeanSpeedRange?: readonly [min: number, max: number];
   /** Optional expected final count range `[min, max]` of living established (non-seed) plants. */
   readonly expectedFinalPlantsRange?: readonly [min: number, max: number];
+  /** Optional expected final total living count `[min, max]` of `targetSpeciesId` (including offspring). */
+  readonly expectedFinalTotalPopulationRange?: readonly [min: number, max: number];
 }
 
 /**
@@ -127,11 +129,22 @@ export const SCENARIO_PRESETS: readonly ScenarioPreset[] = Object.freeze([
   },
   {
     id: 'rabbit-reproduction-5',
-    label: 'Observation: Rabbit Reproduction & Growth (3♀, 2♂)',
-    category: 'ecosystem',
+    label: 'Benchmark: Rabbit Reproduction & Growth (3♀, 2♂)',
+    category: 'benchmark',
     description:
-      '5 well-fed rabbits (3 female, 2 male) in a lush 16x16m grass glade to observe sexual reproduction and newborn growth.',
+      '5 well-fed rabbits (3 female, 2 male) in a lush 24x24m grass glade validating mate-seeking, calibrated birth rate, and newborn growth.',
     create: createRabbitReproductionScenario,
+    benchmark: {
+      referenceSource:
+        'Brambell (1944) & AnAge: Oryctolagus cuniculus calibrated net recruitment (~1–2 surviving offspring / female / 30 days)',
+      timeScaleLabel: '10 sim s = 1 ecological day',
+      durationSeconds: 300,
+      targetSpeciesId: 'rabbit',
+      expectedMortalityRange: [0, 0.2],
+      expectedFinalTotalPopulationRange: [7, 15],
+      maxMeanAngularSpeedDegPerSec: 180,
+      expectedMeanSpeedRange: [0.2, 3.8],
+    },
   },
   {
     id: 'rabbit-behavior-lab',

@@ -188,6 +188,7 @@ export function stepNervousSystem(world: World, dt: number): ActuatorActionEvent
                   oOrgan.localOffset,
                 ),
                 contactRadiusMeters: oOrgan.contactRadiusMeters,
+                receptive: oOrgan.receptive,
               }
             : undefined;
         neighborBuffer.push({
@@ -301,6 +302,7 @@ export function stepNervousSystem(world: World, dt: number): ActuatorActionEvent
         speciesId: brain.speciesId,
         worldPosition: ownOrganPos,
         contactRadiusMeters: organ.contactRadiusMeters,
+        receptive: organ.receptive,
       };
       // Update lightweight complementary organ contact state (zero extra physics colliders)
       const contactScan = world.spatialHash.queryRadius(

@@ -5,6 +5,7 @@ import { hungerDriveModule } from './hunger-drive';
 import { randomWanderModule } from './random-wander';
 import { restIdleModule } from './rest-idle';
 import { seekGradientModule } from './seek-gradient';
+import { seekMateModule } from './seek-mate';
 
 /**
  * All shared built-in brain modules automatically registered into {@link brainModuleRegistry}.
@@ -12,6 +13,7 @@ import { seekGradientModule } from './seek-gradient';
 export const BUILTIN_BRAIN_MODULES = [
   hungerDriveModule,
   seekGradientModule,
+  seekMateModule,
   randomWanderModule,
   avoidObstacleModule,
   restIdleModule,
@@ -20,6 +22,7 @@ export const BUILTIN_BRAIN_MODULES = [
 
 registerBrainModule(hungerDriveModule);
 registerBrainModule(seekGradientModule);
+registerBrainModule(seekMateModule);
 registerBrainModule(randomWanderModule);
 registerBrainModule(avoidObstacleModule);
 registerBrainModule(restIdleModule);
@@ -47,3 +50,4 @@ export {
   seekGradientParamsSchema,
   type SeekGradientParams,
 } from './seek-gradient';
+export { seekMateModule, seekMateParamsSchema, type SeekMateParams } from './seek-mate';

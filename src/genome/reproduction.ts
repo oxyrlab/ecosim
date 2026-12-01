@@ -39,8 +39,10 @@ export interface ReproductionSpec {
   readonly offspringEnergy: number;
   /** Metabolic heat overhead dissipated during reproduction (`EU`). */
   readonly overheadCost: number;
-  /** Cooldown between reproductive events per parent in seconds. */
+  /** Cooldown between reproductive events per parent in seconds (female gestation interval in sexual mode). */
   readonly cooldownSeconds: number;
+  /** Optional shorter recovery cooldown for `'reproductive-male'` parents in `'sexual'` mode (defaults to `cooldownSeconds`). */
+  readonly maleCooldownSeconds?: number | undefined;
   /** Maximum distance in meters to find a conspecific mate in `'sexual'` mode. */
   readonly mateRadiusMeters: number;
   /** When `true` in `'sexual'` mode, requires complementary reproductive organs to physically overlap. */
@@ -56,6 +58,7 @@ export const reproductionSpecSchema = z.object({
   offspringEnergy: z.number().finite().positive().default(25),
   overheadCost: z.number().finite().nonnegative().default(5),
   cooldownSeconds: z.number().finite().nonnegative().default(15),
+  maleCooldownSeconds: z.number().finite().nonnegative().optional(),
   mateRadiusMeters: z.number().finite().positive().default(3),
   requireOrganContact: z.boolean().default(false),
 });
@@ -149,6 +152,10 @@ export function stepReproductionSystem(
     const repro = world.ecs.requireComponent(entity, ReproductionComponent);
     if (repro.cooldownRemainingSeconds > 0) {
       repro.cooldownRemainingSeconds = Math.max(0, repro.cooldownRemainingSeconds - dt);
+    }
+    const organ = world.ecs.getComponent(entity, ReproductiveOrganComponent);
+    if (organ !== undefined) {
+      organ.receptive = repro.cooldownRemainingSeconds <= 0;
     }
   }
 
@@ -332,10 +339,25 @@ export function stepReproductionSystem(
         offspringCount: 0,
       });
 
-      repro.cooldownRemainingSeconds = spec.cooldownSeconds;
+      const organA = world.ecs.getComponent(entity, ReproductiveOrganComponent);
+      const organB = world.ecs.getComponent(partnerId, ReproductiveOrganComponent);
+      const cooldownA =
+        organA?.sex === 'male' && spec.maleCooldownSeconds !== undefined
+          ? spec.maleCooldownSeconds
+          : spec.cooldownSeconds;
+      const cooldownB =
+        organB?.sex === 'male' && spec.maleCooldownSeconds !== undefined
+          ? spec.maleCooldownSeconds
+          : spec.cooldownSeconds;
+
+      repro.cooldownRemainingSeconds = cooldownA;
       repro.offspringCount += 1;
-      partnerRepro.cooldownRemainingSeconds = spec.cooldownSeconds;
+      partnerRepro.cooldownRemainingSeconds = cooldownB;
       partnerRepro.offspringCount += 1;
+      if (organA !== undefined) organA.receptive = cooldownA <= 0;
+      if (organB !== undefined) organB.receptive = cooldownB <= 0;
+      const childOrgan = world.ecs.getComponent(offspringId, ReproductiveOrganComponent);
+      if (childOrgan !== undefined) childOrgan.receptive = spec.cooldownSeconds <= 0;
       matedThisTick.add(entity);
       matedThisTick.add(partnerId);
       records.push({

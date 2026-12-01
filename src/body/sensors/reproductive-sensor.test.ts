@@ -102,5 +102,45 @@ describe('reproductiveSensor', () => {
     expect(bus.reader.get(outH.ready)).toBe(0);
     expect(bus.reader.get(outH.contact)).toBe(0);
     expect(bus.reader.get(outH['mate.near'])).toBe(0);
+
+    // Non-receptive self organ sets ready = 0, and non-receptive neighbors are ignored for mate.near
+    inst.sample(
+      {
+        ...ctx,
+        bodyState: {
+          energyRatio: 0.75,
+          healthRatio: 1,
+          painPulse: 0,
+          isMature: true,
+          speciesId: 'rabbit',
+          reproductiveOrgan: {
+            organId: 'reproductive-female',
+            speciesId: 'rabbit',
+            worldPosition: { x: 10, y: 10 },
+            contactRadiusMeters: 0.25,
+            receptive: false,
+          },
+        },
+        queryNeighbors: () => [
+          {
+            entityId: mateId,
+            position: { x: 10.3, y: 10.1 },
+            radius: 0.3,
+            tags: new Set(['rabbit']),
+            reproductiveOrgan: {
+              organId: 'reproductive-male',
+              speciesId: 'rabbit',
+              worldPosition: { x: 10.3, y: 10.1 },
+              contactRadiusMeters: 0.25,
+              receptive: false,
+            },
+          },
+        ],
+      },
+      bus.writer,
+    );
+    bus.swap();
+    expect(bus.reader.get(outH.ready)).toBe(0);
+    expect(bus.reader.get(outH['mate.near'])).toBe(0);
   });
 });

@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import type { ReproductiveOrganId } from '@body/organs';
+import { ReproductiveOrganComponent, type ReproductiveOrganId } from '@body/organs';
 import { createEntityId, createSeededRng, InvalidParameterError } from '@core/index';
 import { mutationSpecSchema, ReproductionComponent, reproductionSpecSchema } from '@genome/index';
-import { computeWorldEnergy, type EnergyLedger } from '@life/index';
+import { computeWorldEnergy, EnergyComponent, type EnergyLedger } from '@life/index';
 import { COLLISION_GROUP } from '@physics/types';
 import type { PlantStage } from '@plants/components';
 import { spawnSpeciesEntity, speciesRegistry } from '@species/index';
@@ -504,69 +504,53 @@ export function createRabbitForagingScenario(seed = 42): ScenarioConfig {
  */
 export function createRabbitReproductionScenario(seed = 42): ScenarioConfig {
   const rng = createSeededRng(seed);
-  const width = 10;
-  const height = 10;
-  const margin = 1.2;
-  const randomPos = () => ({
-    x: Number(rng.nextRange(margin, width - margin).toFixed(3)),
-    y: Number(rng.nextRange(margin, height - margin).toFixed(3)),
-  });
+  const width = 24;
+  const height = 24;
+  const margin = 1.8;
 
   const initialSpawns: ScenarioSpeciesSpawn[] = [];
   const grassStages: readonly PlantStage[] = ['mature', 'mature', 'flowering', 'fruiting'];
-  // Abundant grass around a cozy 10x10m glade so both parents and newborns stay well-fed.
-  const centralGrass: ReadonlyArray<{ readonly x: number; readonly y: number }> = [
-    { x: 3.5, y: 3.5 },
-    { x: 6.5, y: 3.5 },
-    { x: 3.5, y: 6.5 },
-    { x: 6.5, y: 6.5 },
-    { x: 5.0, y: 2.8 },
-    { x: 5.0, y: 7.2 },
-    { x: 2.8, y: 5.0 },
-    { x: 7.2, y: 5.0 },
-  ];
-  for (let i = 0; i < centralGrass.length; i += 1) {
+  // Abundant grass around a lush 24x24m glade (48 patches -> carrying capacity for ~11-12 rabbits).
+  for (let i = 0; i < 48; i += 1) {
+    const col = i % 8;
+    const row = Math.floor(i / 8);
+    const gx = 2.4 + col * 2.75 + rng.nextRange(-0.5, 0.5);
+    const gy = 2.8 + row * 3.6 + rng.nextRange(-0.5, 0.5);
     const plantStage = grassStages[i % grassStages.length] as PlantStage;
     initialSpawns.push({
       speciesId: 'grass',
-      position: centralGrass[i] as { readonly x: number; readonly y: number },
-      plantStage,
-      initialAgeSeconds: sampleInitialPlantAge(rng, 'grass', plantStage),
-    });
-  }
-  for (let i = 0; i < 8; i += 1) {
-    const plantStage = grassStages[i % grassStages.length] as PlantStage;
-    initialSpawns.push({
-      speciesId: 'grass',
-      position: randomPos(),
+      position: {
+        x: Number(Math.min(width - margin, Math.max(margin, gx)).toFixed(3)),
+        y: Number(Math.min(height - margin, Math.max(margin, gy)).toFixed(3)),
+      },
       plantStage,
       initialAgeSeconds: sampleInitialPlantAge(rng, 'grass', plantStage),
     });
   }
 
-  // 3 female + 2 male well-fed adult rabbits in the compact glade
+  // 3 female + 2 male well-fed adult rabbits in the breeding glade
   const rabbitPlacements: ReadonlyArray<{
     readonly x: number;
     readonly y: number;
     readonly angle: number;
     readonly organ: ReproductiveOrganId;
   }> = [
-    { x: 4.5, y: 4.6, angle: 0.2, organ: 'reproductive-female' },
-    { x: 5.3, y: 4.7, angle: Math.PI - 0.15, organ: 'reproductive-male' },
-    { x: 4.6, y: 5.4, angle: -0.25, organ: 'reproductive-female' },
-    { x: 5.4, y: 5.3, angle: Math.PI + 0.2, organ: 'reproductive-male' },
-    { x: 5.0, y: 4.1, angle: Math.PI * 0.5, organ: 'reproductive-female' },
+    { x: 10.2, y: 10.8, angle: 0.2, organ: 'reproductive-female' },
+    { x: 13.8, y: 11.0, angle: Math.PI - 0.15, organ: 'reproductive-male' },
+    { x: 10.8, y: 13.4, angle: -0.25, organ: 'reproductive-female' },
+    { x: 13.4, y: 13.2, angle: Math.PI + 0.2, organ: 'reproductive-male' },
+    { x: 12.0, y: 9.5, angle: Math.PI * 0.5, organ: 'reproductive-female' },
   ];
   for (const r of rabbitPlacements) {
     initialSpawns.push({
       speciesId: 'rabbit',
       position: {
-        x: Number((r.x + rng.nextRange(-0.18, 0.18)).toFixed(3)),
-        y: Number((r.y + rng.nextRange(-0.18, 0.18)).toFixed(3)),
+        x: Number((r.x + rng.nextRange(-0.3, 0.3)).toFixed(3)),
+        y: Number((r.y + rng.nextRange(-0.3, 0.3)).toFixed(3)),
       },
       angle: Number((r.angle + rng.nextRange(-0.2, 0.2)).toFixed(4)),
       reproductiveOrgan: r.organ,
-      initialEnergy: Number(rng.nextRange(88, 97).toFixed(2)),
+      initialEnergy: Number(rng.nextRange(86, 96).toFixed(2)),
     });
   }
 
@@ -574,18 +558,18 @@ export function createRabbitReproductionScenario(seed = 42): ScenarioConfig {
     version: 1,
     name: 'rabbit-reproduction-5',
     description:
-      'Observation scenario: 5 well-fed rabbits (3 female, 2 male) in a compact 10x10m grass glade to observe sexual reproduction and newborn growth.',
+      'Reproduction benchmark: 5 well-fed rabbits (3 female, 2 male) in a lush 24x24m grass glade validating mate-seeking, calibrated birth rate, and newborn growth.',
     world: {
       seed,
       widthMeters: width,
       heightMeters: height,
-      gridCols: 20,
-      gridRows: 20,
+      gridCols: 24,
+      gridRows: 24,
     },
     enableReproduction: true,
     initialFields: [
-      { fieldName: 'soil.nutrients', x: 5, y: 5, radiusMeters: 8, value: 9, mode: 'set' },
-      { fieldName: 'soil.moisture', x: 5, y: 5, radiusMeters: 8, value: 0.75, mode: 'set' },
+      { fieldName: 'soil.nutrients', x: 12, y: 12, radiusMeters: 18, value: 10, mode: 'set' },
+      { fieldName: 'soil.moisture', x: 12, y: 12, radiusMeters: 18, value: 0.75, mode: 'set' },
     ],
     initialSpawns,
     commands: [],
@@ -1020,22 +1004,35 @@ export function applyScenarioToWorld(
       ...(spawn.maxAgeSeconds !== undefined ? { maxAgeSeconds: spawn.maxAgeSeconds } : {}),
     });
 
-    if (scenario.enableReproduction && blueprint.kingdom === 'animal') {
-      const spec = reproductionSpecSchema.parse({
-        mode: 'sexual',
-        minEnergyToReproduce: Math.max(76, blueprint.metabolism.maxEnergy * 0.76),
-        mateRadiusMeters: 1.2,
-        requireOrganContact: true,
-      });
-      world.ecs.addComponent(entity, ReproductionComponent, {
-        speciesId: blueprint.id,
-        blueprint,
-        spec,
-        mutation: mutationSpecSchema.parse({}),
-        cooldownRemainingSeconds: spec.cooldownSeconds * 0.5,
-        generation: 0,
-        offspringCount: 0,
-      });
+    if (blueprint.kingdom === 'animal') {
+      const organ = world.ecs.getComponent(entity, ReproductiveOrganComponent);
+      const entityEnergy = world.ecs.getComponent(entity, EnergyComponent);
+      const entityMaxEnergy = entityEnergy?.max ?? blueprint.metabolism.maxEnergy;
+      if (scenario.enableReproduction) {
+        const spec = reproductionSpecSchema.parse({
+          mode: 'sexual',
+          minEnergyToReproduce: Math.round(entityMaxEnergy * 0.68),
+          mateRadiusMeters: 1.8,
+          cooldownSeconds: 180,
+          maleCooldownSeconds: 20,
+          requireOrganContact: true,
+        });
+        const initialCooldown = world.rng.nextRange(8, 24);
+        world.ecs.addComponent(entity, ReproductionComponent, {
+          speciesId: blueprint.id,
+          blueprint,
+          spec,
+          mutation: mutationSpecSchema.parse({}),
+          cooldownRemainingSeconds: initialCooldown,
+          generation: 0,
+          offspringCount: 0,
+        });
+        if (organ !== undefined) {
+          organ.receptive = initialCooldown <= 0;
+        }
+      } else if (organ !== undefined) {
+        organ.receptive = false;
+      }
     }
   }
 

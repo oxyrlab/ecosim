@@ -93,6 +93,10 @@ export function stepPhotosynthesisSystem(
         row,
         Math.max(0, availUnits - nutrientTakenEu / nutrientEnergyPerUnit),
       );
+      nutrientTakenEu = Math.max(
+        0,
+        (availUnits - nutrientField.getCell(col, row)) * nutrientEnergyPerUnit,
+      );
     }
 
     const solarInflowEu = Math.max(0, actualGain - nutrientTakenEu);

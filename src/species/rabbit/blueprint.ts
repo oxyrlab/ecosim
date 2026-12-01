@@ -27,7 +27,11 @@ export const RABBIT_BLUEPRINT: AnimalSpeciesBlueprint = defineSpecies({
         sensors: [
           { instanceId: 'energy', sensor: 'energy-sensor' },
           { instanceId: 'pain', sensor: 'pain-sensor' },
-          { instanceId: 'repro', sensor: 'reproductive-sensor' },
+          {
+            instanceId: 'repro',
+            sensor: 'reproductive-sensor',
+            params: { detectionRadiusMeters: 16, minReadyEnergyRatio: 0.68 },
+          },
         ],
         actuator: {
           instanceId: 'turner',
@@ -116,7 +120,7 @@ export const RABBIT_BLUEPRINT: AnimalSpeciesBlueprint = defineSpecies({
   },
   brain: {
     modules: [
-      { instanceId: 'hunger', module: 'hunger-drive', params: { threshold: 0.25, gain: 1.3 } },
+      { instanceId: 'hunger', module: 'hunger-drive', params: { threshold: 0.2, gain: 1.3 } },
       {
         instanceId: 'forageFruit',
         module: 'seek-gradient',
@@ -126,6 +130,11 @@ export const RABBIT_BLUEPRINT: AnimalSpeciesBlueprint = defineSpecies({
         instanceId: 'forage',
         module: 'seek-gradient',
         params: { forwardSpeed: 0.65, biteProximityThreshold: 0.9 },
+      },
+      {
+        instanceId: 'mate',
+        module: 'seek-mate',
+        params: { baseUrgency: 0.44, approachSpeed: 0.56, contactSpeed: 0.14 },
       },
       { instanceId: 'flee', module: 'rabbit-flee-predator' },
       {
@@ -154,8 +163,16 @@ export const RABBIT_BLUEPRINT: AnimalSpeciesBlueprint = defineSpecies({
         instanceId: 'arbiter',
         module: 'behavior-arbiter',
         params: {
-          slots: ['flee', 'avoid', 'forageFruit', 'forage', 'rest', 'wander'],
-          weights: { flee: 1.8, avoid: 1.5, forageFruit: 1.3, forage: 1.1, rest: 1.0, wander: 1.0 },
+          slots: ['flee', 'avoid', 'forageFruit', 'forage', 'mate', 'rest', 'wander'],
+          weights: {
+            flee: 1.8,
+            avoid: 1.5,
+            forageFruit: 1.3,
+            forage: 1.1,
+            mate: 1.0,
+            rest: 1.0,
+            wander: 1.0,
+          },
         },
       },
     ],
@@ -188,11 +205,17 @@ export const RABBIT_BLUEPRINT: AnimalSpeciesBlueprint = defineSpecies({
     { from: 'nose:intensity.scent.predator', to: 'flee:scent.intensity' },
     { from: 'nose:gradient.scent.predator', to: 'flee:scent.gradient' },
     { from: 'pain:pain', to: 'flee:pain' },
+    // Reproductive sensor -> Seek mate
+    { from: 'repro:ready', to: 'mate:ready' },
+    { from: 'repro:mate.near', to: 'mate:mate.near' },
+    { from: 'repro:mate.dir', to: 'mate:mate.dir' },
+    { from: 'repro:contact', to: 'mate:contact' },
     // Behavior bundles -> Arbiter
     { bundle: 'behavior', from: 'flee', to: 'arbiter:flee' },
     { bundle: 'behavior', from: 'avoid', to: 'arbiter:avoid' },
     { bundle: 'behavior', from: 'forageFruit', to: 'arbiter:forageFruit' },
     { bundle: 'behavior', from: 'forage', to: 'arbiter:forage' },
+    { bundle: 'behavior', from: 'mate', to: 'arbiter:mate' },
     { bundle: 'behavior', from: 'rest', to: 'arbiter:rest' },
     { bundle: 'behavior', from: 'wander', to: 'arbiter:wander' },
     { from: 'forageFruit:bite', to: 'arbiter:bite.in' },

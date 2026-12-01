@@ -61,7 +61,9 @@ export const reproductiveSensor = defineSensor({
         const selfOrgan = ctx.bodyState?.reproductiveOrgan;
         const isMature = ctx.bodyState?.isMature ?? true;
         const energyRatio = ctx.bodyState?.energyRatio ?? 0;
-        const ready = isMature && energyRatio >= params.minReadyEnergyRatio ? 1 : 0;
+        const selfReceptive = selfOrgan !== undefined && selfOrgan.receptive !== false;
+        const ready =
+          isMature && energyRatio >= params.minReadyEnergyRatio && selfReceptive ? 1 : 0;
         out.set(outputs.ready, ready);
 
         if (selfOrgan === undefined) {
@@ -91,7 +93,11 @@ export const reproductiveSensor = defineSensor({
           if (dist <= selfOrgan.contactRadiusMeters + otherOrgan.contactRadiusMeters) {
             inContact = 1;
           }
-          if (dist < nearestDist && dist <= params.detectionRadiusMeters) {
+          if (
+            otherOrgan.receptive !== false &&
+            dist < nearestDist &&
+            dist <= params.detectionRadiusMeters
+          ) {
             nearestDist = dist;
             const relAngle = wrapRadians(Math.atan2(dy, dx) - ctx.angle);
             nearestDir = clamp(relAngle / Math.PI, -1, 1);

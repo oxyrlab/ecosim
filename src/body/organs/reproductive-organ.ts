@@ -70,6 +70,8 @@ export interface ReproductiveOrganData {
   inContact: boolean;
   /** Entity ID of the complementary conspecific currently in contact, or `null`. */
   contactPartnerId: EntityId | null;
+  /** Whether the organ is physiologically receptive (off gestation/reproduction cooldown). */
+  receptive: boolean;
 }
 
 /**
@@ -113,6 +115,7 @@ export function createReproductiveOrganData(
     markerColor: REPRODUCTIVE_ORGAN_COLORS[sex],
     inContact: false,
     contactPartnerId: null,
+    receptive: true,
   };
 }
 

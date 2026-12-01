@@ -398,7 +398,7 @@ export function spawnSpeciesEntity(
         : 'reproductive-female');
   const organData = createReproductiveOrganData(organId, {
     localOffset: { x: -validated.boundingRadius * 0.3, y: 0 },
-    contactRadiusMeters: Math.max(0.35, validated.boundingRadius * 1.15),
+    contactRadiusMeters: Math.max(0.45, validated.boundingRadius * 1.35),
   });
   world.ecs.addComponent(entity, ReproductiveOrganComponent, organData);
 

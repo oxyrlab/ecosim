@@ -19,6 +19,8 @@ export interface NeighborReproductiveOrgan {
   readonly speciesId: string;
   readonly worldPosition: Vec2;
   readonly contactRadiusMeters: number;
+  /** Whether the organ is currently receptive (off reproduction cooldown; defaults to `true`). */
+  readonly receptive?: boolean;
 }
 
 /**

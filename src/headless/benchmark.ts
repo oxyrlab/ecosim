@@ -40,6 +40,7 @@ export interface ScenarioBenchmarkResult {
   readonly wallTimeMs: number;
   readonly initialCount: number;
   readonly finalAliveCount: number;
+  readonly finalTotalCount: number;
   readonly initialPlantCount: number;
   readonly finalPlantCount: number;
   readonly mortalityFraction: number;
@@ -89,6 +90,7 @@ function evaluateBenchmarkChecks(
     readonly mortalityFraction: number;
     readonly starvationCauseFraction: number;
     readonly deathCount: number;
+    readonly finalTotalCount: number;
     readonly finalPlantCount: number;
     readonly lt50Seconds: number | null;
     readonly deathSpreadSeconds: number;
@@ -163,6 +165,17 @@ function evaluateBenchmarkChecks(
       target: `${minS}–${maxS} m/s`,
       deviationPercent: null,
       passed: metrics.meanSpeedMetersPerSec >= minS && metrics.meanSpeedMetersPerSec <= maxS,
+    });
+  }
+
+  if (spec.expectedFinalTotalPopulationRange !== undefined) {
+    const [minPop, maxPop] = spec.expectedFinalTotalPopulationRange;
+    checks.push({
+      metric: 'Final total population (incl. births)',
+      actual: `${metrics.finalTotalCount}`,
+      target: `${minPop}–${maxPop}`,
+      deviationPercent: null,
+      passed: metrics.finalTotalCount >= minPop && metrics.finalTotalCount <= maxPop,
     });
   }
 
@@ -284,10 +297,14 @@ export async function runScenarioBenchmark(
 
     const wallTimeMs = performance.now() - startMs;
     let finalAliveCount = 0;
+    let finalTotalCount = 0;
     for (const entity of sim.world.ecs.query(CreatureBrainComponent)) {
       const brain = sim.world.ecs.requireComponent(entity, CreatureBrainComponent);
-      if (brain.speciesId === spec.targetSpeciesId && trackedIds.has(entity)) {
-        finalAliveCount += 1;
+      if (brain.speciesId === spec.targetSpeciesId) {
+        finalTotalCount += 1;
+        if (trackedIds.has(entity)) {
+          finalAliveCount += 1;
+        }
       }
     }
 
@@ -315,6 +332,7 @@ export async function runScenarioBenchmark(
       mortalityFraction,
       starvationCauseFraction,
       deathCount: deaths.length,
+      finalTotalCount,
       finalPlantCount,
       lt50Seconds,
       deathSpreadSeconds,
@@ -334,6 +352,7 @@ export async function runScenarioBenchmark(
       wallTimeMs,
       initialCount,
       finalAliveCount,
+      finalTotalCount,
       initialPlantCount,
       finalPlantCount,
       mortalityFraction,
@@ -369,7 +388,7 @@ export function formatBenchmarkReport(results: readonly ScenarioBenchmarkResult[
     );
     lines.push(`Reference: ${res.referenceSource} | Scale: ${res.timeScaleLabel}`);
     lines.push(
-      `Population: ${res.initialCount} -> ${res.finalAliveCount} alive | Plants: ${res.initialPlantCount} -> ${res.finalPlantCount} | Deaths: ${res.deaths.length} (${JSON.stringify(res.deathCauses)})`,
+      `Population: ${res.initialCount} -> ${res.finalTotalCount} total (${res.finalAliveCount} founders) | Plants: ${res.initialPlantCount} -> ${res.finalPlantCount} | Deaths: ${res.deaths.length} (${JSON.stringify(res.deathCauses)})`,
     );
     if (res.deaths.length > 0) {
       lines.push(

@@ -1,3 +1,4 @@
+import { ReproductiveOrganComponent } from '@body/organs';
 import { triggerRewardModulator } from '@brain/index';
 import { SIMULATION_DEFAULTS, type SimulationConfig } from '@config/index';
 import { assertFiniteNumber, InvalidParameterError, type EntityId, type Vec2 } from '@core/index';
@@ -503,22 +504,35 @@ export class Simulation {
             : {}),
           ...(command.maxAgeSeconds !== undefined ? { maxAgeSeconds: command.maxAgeSeconds } : {}),
         });
-        if (this.enableReproduction && blueprint.kingdom === 'animal') {
-          const spec = reproductionSpecSchema.parse({
-            mode: 'sexual',
-            minEnergyToReproduce: Math.max(76, blueprint.metabolism.maxEnergy * 0.76),
-            mateRadiusMeters: 1.2,
-            requireOrganContact: true,
-          });
-          this.world.ecs.addComponent(entity, ReproductionComponent, {
-            speciesId: blueprint.id,
-            blueprint,
-            spec,
-            mutation: mutationSpecSchema.parse({}),
-            cooldownRemainingSeconds: spec.cooldownSeconds * 0.5,
-            generation: 0,
-            offspringCount: 0,
-          });
+        if (blueprint.kingdom === 'animal') {
+          const organ = this.world.ecs.getComponent(entity, ReproductiveOrganComponent);
+          const entityEnergy = this.world.ecs.getComponent(entity, EnergyComponent);
+          const entityMaxEnergy = entityEnergy?.max ?? blueprint.metabolism.maxEnergy;
+          if (this.enableReproduction) {
+            const spec = reproductionSpecSchema.parse({
+              mode: 'sexual',
+              minEnergyToReproduce: Math.round(entityMaxEnergy * 0.68),
+              mateRadiusMeters: 1.8,
+              cooldownSeconds: 180,
+              maleCooldownSeconds: 20,
+              requireOrganContact: true,
+            });
+            const initialCooldown = this.world.rng.nextRange(8, 24);
+            this.world.ecs.addComponent(entity, ReproductionComponent, {
+              speciesId: blueprint.id,
+              blueprint,
+              spec,
+              mutation: mutationSpecSchema.parse({}),
+              cooldownRemainingSeconds: initialCooldown,
+              generation: 0,
+              offspringCount: 0,
+            });
+            if (organ !== undefined) {
+              organ.receptive = initialCooldown <= 0;
+            }
+          } else if (organ !== undefined) {
+            organ.receptive = false;
+          }
         }
         const energy = this.world.ecs.getComponent(entity, EnergyComponent);
         if (energy !== undefined) {
